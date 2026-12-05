@@ -3,7 +3,6 @@
 <head>
 <title>안디옥 모임방</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <meta charset="utf-8">
 <style>
   :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2a37;--sub:#6b7280;--line:#e5e1d8;--main:#1e3a5f;--accent:#c8873a;--ok:#2f7d4f;--no:#b23b3b;--wait:#a86b00;}
@@ -74,6 +73,12 @@
   #qrbig.on{display:flex}
   #modal{position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:80;display:none;align-items:center;justify-content:center;padding:24px}
   #modal.on{display:flex}
+  #modal .box{position:relative}
+  .xbtn{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:#f1f3f6;border-radius:50%;font-size:20px;line-height:40px;color:#444;cursor:pointer}
+  #bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:90;overflow:hidden;display:none}
+  #bar.on{display:block}
+  #bar::after{content:'';position:absolute;top:0;bottom:0;width:40%;background:var(--accent);animation:bar 1s infinite ease-in-out}
+  @keyframes bar{0%{left:-40%}100%{left:100%}}
   #modal .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
   #modal .msg{font-size:16px;white-space:pre-wrap;margin-bottom:6px}
   #modal .row .btn{margin-top:14px}
@@ -104,8 +109,9 @@
   <button class="btn sub hide" id="lockAdmin" style="max-width:240px" onclick="LOCKSKIP=true;lockCheck()">선생님 업무로 잠깐 열기</button>
 </div>
 <div id="toast"></div>
-<div id="modal"><div class="box"><div class="msg" id="mMsg"></div><div id="mIn"></div><div class="row"><button class="btn sub" id="mNo">취소</button><button class="btn" id="mOk">확인</button></div></div></div>
-<div id="qrbig" onclick="this.classList.remove('on')"><h2 style="margin:0 0 6px">📱 오늘의 출석 QR</h2><p class="muted" id="qrbigDate"></p><div id="qrbigCode"></div><p class="muted">카메라로 찍으면 바로 출석돼요 · 화면을 누르면 닫혀요</p></div>
+<div id="bar"></div>
+<div id="modal" onclick="if(event.target===this)$('#mNo').click()"><div class="box"><button class="xbtn" onclick="$('#mNo').click()" aria-label="닫기">✕</button><div class="msg" id="mMsg"></div><div id="mIn"></div><div class="row"><button class="btn sub" id="mNo">취소</button><button class="btn" id="mOk">확인</button></div></div></div>
+<div id="qrbig" onclick="this.classList.remove('on')"><button class="xbtn" style="top:14px;right:14px" aria-label="닫기">✕</button><h2 style="margin:0 0 6px">📱 오늘의 출석 QR</h2><p class="muted" id="qrbigDate"></p><div id="qrbigCode"></div><p class="muted">카메라로 찍으면 바로 출석돼요</p><button class="btn sub" style="max-width:240px">닫기</button></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -113,14 +119,23 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 /* ▼▼ Apps Script를 '웹 앱'으로 배포한 뒤 나온 주소를 여기에 붙여 넣으세요 ▼▼ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
+const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
+const AD_ACT = ['apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+let BUSY = 0;
+function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
-  let res;
+  const refresh = MY_ACT.includes(fn) ? 'my' : AD_ACT.includes(fn) ? 'admin' : '';
+  let res, j;
+  busy(1);
   try {
-    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
-  } catch (e) { throw '인터넷 연결을 확인해 주세요.'; }
-  let j;
-  try { j = await res.json(); } catch (e) { throw '서버 응답이 이상해요. API_URL과 배포 설정(모든 사용자)을 확인해 주세요.'; }
+    try {
+      res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args, refresh: refresh }) });
+    } catch (e) { throw '인터넷 연결을 확인해 주세요.'; }
+    try { j = await res.json(); } catch (e) { throw '서버 응답이 이상해요. 잠시 뒤 다시 해 주세요.'; }
+  } finally { busy(-1); }
   if (!j.ok) throw j.error || '문제가 생겼어요.';
+  if (j.my) { MY = j.my; store('my_' + SPACE, MY); }   // 바뀐 내 정보가 같이 와서 다시 안 불러도 됨
+  if (j.admin) AD = expandLinks(j.admin);
   return j.data;
 }
 let BOOT = null, SES = null, ADMIN = null, LOCKSKIP = false, MY = null, AD = null, TAB = 'home', QRT = '', SPACE = 'school';
@@ -141,6 +156,7 @@ function ask(msg, o) {
       : o.input === 'text' ? '<textarea id="mVal" readonly></textarea>' : '';
     if (o.input === 'text') $('#mVal').value = o.value || '';
     $('#mNo').classList.toggle('hide', !!o.okOnly);
+    $('#mMsg').style.paddingRight = '36px';
     $('#mOk').textContent = o.ok || '확인';
     const end = v => { $('#modal').classList.remove('on'); done(v); };
     $('#mOk').onclick = () => end(o.input === 'password' ? $('#mVal').value : true);
@@ -179,6 +195,8 @@ function setTabs(list) {
   nav.innerHTML = list.map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')"><i>' + t[1] + '</i>' + t[2] + '</button>').join('');
 }
 
+function setTitle() { $('#title').textContent = BOOT.title; document.title = BOOT.title; lockCheck(); }
+let VIEW = '';
 /* ── 시작 ── */
 async function init() {
   try {
@@ -186,20 +204,33 @@ async function init() {
     const prm = (loc && loc.parameter) || {};
     QRT = prm.qr || ''; QRK = prm.k || '';
     SPACE = prm.s === 'sinwoo' ? 'sinwoo' : 'school';
-    BOOT = await call('apiBoot', SPACE);
-    $('#title').textContent = BOOT.title; document.title = BOOT.title;
     if (QRT) history.replaceState(null, '', spaceLink(SPACE));
-    lockCheck(); setInterval(lockCheck, 20000);
     SES = load('ses_' + SPACE);
     const pw = load('adm');
-    if (pw) { ADMIN = pw; return adminHome(); }
-    if (SES) return memberHome();
-    loginView();
+    // 1) 휴대폰에 저장해 둔 지난 화면을 먼저 바로 보여 주고
+    BOOT = load('boot_' + SPACE);
+    if (BOOT) {
+      setTitle();
+      if (!pw && SES && load('my_' + SPACE)) { MY = load('my_' + SPACE); showMember(false); }
+      else if (!pw && !SES) loginView();
+    }
+    setInterval(lockCheck, 20000);
+    if (pw) { ADMIN = pw; if (!BOOT) BOOT = (await call('apiStart', SPACE)).boot; setTitle(); store('boot_' + SPACE, BOOT); return adminHome(); }
+    // 2) 새 정보는 한 번의 요청으로 받아서 바꿔 끼운다
+    const r = await call('apiStart', SPACE, SES ? SES.id : '', SES ? SES.pin : '');
+    const changedBoot = JSON.stringify(r.boot) !== JSON.stringify(BOOT);
+    BOOT = r.boot; store('boot_' + SPACE, BOOT); setTitle();
+    if (SES) {
+      if (r.my) { MY = r.my; store('my_' + SPACE, MY); return showMember(true); }
+      toast(r.myError || '다시 로그인해 주세요'); return logout();
+    }
+    if (VIEW !== 'login' || changedBoot) loginView();
   } catch (e) { $('#app').innerHTML = '<div class="card">문제가 생겼어요: ' + esc(e) + '</div>'; }
 }
 
 /* ── 로그인 / 등록 ── */
 function loginView() {
+  VIEW = 'login';
   setTabs(null); $('#logout').classList.add('hide'); $('#who').textContent = '';
   const opts = BOOT.depts.map(d => '<option>' + d + '</option>').join('');
   const ads = (BOOT.ads || []).length ? '<div class="card"><h3>📢 알려드려요</h3>' + BOOT.ads.map(adHtml).join('') + '</div>' : '';
@@ -255,25 +286,29 @@ async function doReg() {
   try {
     const r = await call('apiRegister', f);
     SES = { id: r.id, pin: f.pin }; store('ses_' + SPACE, SES);
-    BOOT = await call('apiBoot', SPACE);
+    BOOT = await call('apiBoot', SPACE); store('boot_' + SPACE, BOOT);
     toast('환영해요! 등록이 끝났어요 🙌');
     memberHome();
   } catch (e) { toast(e); }
 }
-function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); loginView(); }
+function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('my_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); loginView(); }
 
 /* ── 회원 화면 ── */
 async function memberHome() {
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
-  try { MY = await call('apiMy', SES.id, SES.pin); }
+  try { MY = await call('apiMy', SES.id, SES.pin); store('my_' + SPACE, MY); }
   catch (e) { toast(e); return logout(); }
+  showMember(true);
+}
+async function showMember(fresh) {
+  VIEW = 'member';
   if (MY.profile.space !== SPACE) { toast('다른 모임 링크예요. 우리 모임 링크로 들어와 주세요'); return logout(); }
   $('#who').textContent = MY.profile.dept + ' · ' + MY.profile.name;
   $('#logout').classList.remove('hide');
   renderMember();
-  if (QRT) {
+  if (QRT && fresh) {
     const tk = QRT; QRT = '';
-    try { const r = await call('apiQr', SES.id, SES.pin, tk, QRK); toast(r.msg); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+    try { const r = await call('apiQr', SES.id, SES.pin, tk, QRK); toast(r.msg); renderMember(); }
     catch (e) { toast(e); }
   }
 }
@@ -378,16 +413,16 @@ async function denPick(code) {
   if (worship()) return lockCheck();
   const it = MY.den.items.find(i => i.code === code), d = $('#dDate').value;
   if (!await ask(d + '\n' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
-  try { await call('apiDen', SES.id, SES.pin, code, d); toast('체크했어요! 선생님 확인 후 들어가요 ✨'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  try { await call('apiDen', SES.id, SES.pin, code, d); toast('체크했어요! 선생님 확인 후 들어가요 ✨'); renderMember(); }
   catch (e) { toast(e); }
 }
 async function checkIn(kind) {
   if (worship()) return lockCheck();
-  try { await call('apiCheckIn', SES.id, SES.pin, $('#aDate').value, kind); toast('출석 체크했어요 🙌'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  try { await call('apiCheckIn', SES.id, SES.pin, $('#aDate').value, kind); toast('출석 체크했어요 🙌'); renderMember(); }
   catch (e) { toast(e); }
 }
 async function addPray() {
-  try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); renderMember(); }
   catch (e) { toast(e); }
 }
 async function saveMe() {
@@ -396,7 +431,8 @@ async function saveMe() {
   try {
     await call('apiProfile', SES.id, SES.pin, f);
     if (f.newPin) { SES.pin = f.newPin; store('ses_' + SPACE, SES); }
-    toast('저장했어요'); MY = await call('apiMy', SES.id, SES.pin); renderMember();
+    if (f.newPin) { MY = await call('apiMy', SES.id, SES.pin); store('my_' + SPACE, MY); }
+    toast('저장했어요'); renderMember();
   } catch (e) { toast(e); }
 }
 
@@ -408,6 +444,7 @@ async function adminLogin() {
   try { await adminHome(); store('adm', pw); } catch (e) { ADMIN = null; }
 }
 async function adminHome() {
+  VIEW = 'admin';
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
   try { AD = expandLinks(await call('apiAdmin', ADMIN)); }
   catch (e) { toast(e); ADMIN = null; store('adm', null); loginView(); throw e; }
@@ -416,7 +453,7 @@ async function adminHome() {
   if (!['home', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
   renderAdmin(); lockCheck();
 }
-async function reloadAdmin() { AD = expandLinks(await call('apiAdmin', ADMIN)); renderAdmin(); }
+function reloadAdmin() { renderAdmin(); }   // 처리 결과와 함께 최신 관리자 데이터가 와 있음
 let MEMDEPT = '전체';
 function renderAdmin() {
   const pend = AD.pendAtt.length + AD.pendDen.length;
@@ -518,7 +555,9 @@ function expandLinks(ad) {
     : [l]);
   return ad;
 }
-function drawQr(el, text, size) { el.innerHTML = ''; try { new QRCode(el, { text: text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { el.innerHTML = '<p class="muted">QR을 그리지 못했어요. ‘링크 복사’로 QR 생성 사이트에 넣어 주세요.</p>'; } }
+let QRLIB = null;
+function qrLib() { return QRLIB || (QRLIB = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); })); }
+async function drawQr(el, text, size) { el.innerHTML = '<p class="muted">QR 만드는 중…</p>'; try { await qrLib(); } catch (e) {} el.innerHTML = ''; try { new QRCode(el, { text: text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { el.innerHTML = '<p class="muted">QR을 그리지 못했어요. ‘링크 복사’로 QR 생성 사이트에 넣어 주세요.</p>'; } }
 function qrBig(i) { const l = AD.links[i]; $('#qrbigDate').textContent = l.label + ' · ' + kst().date; drawQr($('#qrbigCode'), qrLink(l), Math.min(window.innerWidth - 60, 360)); $('#qrbig').classList.add('on'); }
 let EDIT = null;
 function editMem(id) { EDIT = AD.members.find(m => m.id === id) || null; renderAdmin(); window.scrollTo(0, 0); }
@@ -536,7 +575,7 @@ function memForm(m) {
 async function saveMem() {
   const f = { id: EDIT ? EDIT.id : '', name: $('#eName').value, dept: $('#eDept').value, role: $('#eRole').value, phone: $('#ePhone').value.trim(),
     unit: $('#eUnit').value.trim(), rank: $('#eRank').value.trim(), inDate: $('#eIn').value, outDate: $('#eOut').value, memo: $('#eMemo').value.trim() };
-  try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; BOOT = await call('apiBoot', SPACE); reloadAdmin(); } catch (e) { toast(e); }
+  try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; reloadAdmin(); } catch (e) { toast(e); }
 }
 async function noticeShow(id, show) { try { await call('apiNoticeShow', ADMIN, id, show); reloadAdmin(); } catch (e) { toast(e); } }
 async function setStatus(id, st) { try { await call('apiMemberStatus', ADMIN, id, st); toast('‘' + st + '’(으)로 바꿨어요'); reloadAdmin(); } catch (e) { toast(e); } }

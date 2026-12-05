@@ -86,6 +86,7 @@ function setup() {
   seed_(S.MEM, base.map(function (b, i) {
     return ['M' + (1001 + i), b[0], '초중고등부', b[1], '', '', '', '', '', '', today, '정착', ''];
   }));
+  Object.keys(HEADERS).forEach(dropCache_);
   const def = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   SpreadsheetApp.flush();
@@ -103,7 +104,7 @@ function seed_(name, data) {
  * 그래서 Apps Script 위쪽 안내 배너가 나오지 않는다.
  */
 const API = {
-  apiBoot: apiBoot, apiRegister: apiRegister, apiLogin: apiLogin, apiMy: apiMy, apiCheckIn: apiCheckIn,
+  apiBoot: apiBoot, apiStart: apiStart, apiRegister: apiRegister, apiLogin: apiLogin, apiMy: apiMy, apiCheckIn: apiCheckIn,
   apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
   apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
   apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
@@ -115,7 +116,12 @@ function doPost(e) {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const fn = API[req.fn];
     if (!fn) throw new Error('알 수 없는 요청이에요.');
-    out = { ok: true, data: fn.apply(null, req.args || []) };
+    MEMO = {};
+    const args = req.args || [];
+    out = { ok: true, data: fn.apply(null, args) };
+    // 한 번 요청으로 바뀐 화면 데이터까지 같이 돌려준다 (왕복 횟수 줄이기)
+    if (req.refresh === 'my') out.my = apiMy(args[0], args[1]);
+    if (req.refresh === 'admin') out.admin = apiAdmin(args[0]);
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err) };
   }
@@ -138,7 +144,22 @@ function str_(v) {
   }
   return v === null || v === undefined ? '' : String(v).trim();
 }
+// 시트 읽기 캐시: 같은 요청 안에서는 MEMO, 요청 사이에는 CacheService(60초).
+// 앱에서 쓰면 바로 지워지고, 시트를 손으로 고친 건 최대 1분 뒤 반영된다.
+let MEMO = {};
+const CACHE_SEC = 60;
+function cacheKey_(n) { return 'rows:' + n; }
 function rows_(n) {
+  if (MEMO[n]) return MEMO[n];
+  const c = CacheService.getScriptCache();
+  try { const hit = c.get(cacheKey_(n)); if (hit) return (MEMO[n] = JSON.parse(hit)); } catch (e) {}
+  const out = readRows_(n);
+  MEMO[n] = out;
+  try { c.put(cacheKey_(n), JSON.stringify(out), CACHE_SEC); } catch (e) {}   // 100KB 넘으면 캐시 없이 동작
+  return out;
+}
+function dropCache_(n) { delete MEMO[n]; try { CacheService.getScriptCache().remove(cacheKey_(n)); } catch (e) {} }
+function readRows_(n) {
   const v = sh_(n).getDataRange().getValues();
   const h = v.shift();
   const out = [];
@@ -151,9 +172,11 @@ function rows_(n) {
   return out;
 }
 function append_(n, o) {
+  dropCache_(n);
   sh_(n).appendRow(HEADERS[n].map(function (k) { return o[k] === undefined ? '' : String(o[k]); }));
 }
 function patch_(n, id, p) {
+  dropCache_(n);
   const s = sh_(n), h = HEADERS[n], last = s.getLastRow();
   if (last < 2) throw new Error('항목을 찾을 수 없어요');
   const ids = s.getRange(2, 1, last - 1, 1).getValues();
@@ -315,6 +338,13 @@ function apiBoot(space) {
     members: rows_(S.MEM).filter(function (m) { return m['상태'] !== '비활성' && sp.depts.indexOf(m['부서']) >= 0; })
       .map(function (m) { return { id: m.ID, name: m['이름'], dept: m['부서'], hasPin: !!m.PIN }; })
   };
+}
+
+// 처음 열 때 한 번에: 화면 기본 정보 + (로그인돼 있으면) 내 정보
+function apiStart(space, id, pin) {
+  const out = { boot: apiBoot(space) };
+  if (id) { try { out.my = apiMy(id, pin); } catch (e) { out.myError = String(e.message || e); } }
+  return out;
 }
 
 function apiRegister(f) {
