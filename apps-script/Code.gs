@@ -117,7 +117,7 @@ const API = {
   apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
   apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
   apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
-  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember
+  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache
 };
 function doPost(e) {
   let out;
@@ -153,10 +153,11 @@ function str_(v) {
   }
   return v === null || v === undefined ? '' : String(v).trim();
 }
-// 시트 읽기 캐시: 같은 요청 안에서는 MEMO, 요청 사이에는 CacheService(60초).
-// 앱에서 쓰면 바로 지워지고, 시트를 손으로 고친 건 최대 1분 뒤 반영된다.
+// 시트 읽기 캐시: 같은 요청 안에서는 MEMO, 요청 사이에는 CacheService(최대 6시간).
+// 앱에서 쓰거나 고치면 그 시트 캐시는 바로 지워진다.
+// 구글시트를 손으로 직접 고쳤다면: 관리자 화면 '시트 새로 읽기' 버튼, 또는 Apps Script에서 clearCache 실행.
 let MEMO = {};
-const CACHE_SEC = 60;
+const CACHE_SEC = 21600;
 function cacheKey_(n) { return 'rows:' + n; }
 function rows_(n) {
   if (MEMO[n]) return MEMO[n];
@@ -167,6 +168,8 @@ function rows_(n) {
   try { c.put(cacheKey_(n), JSON.stringify(out), CACHE_SEC); } catch (e) {}   // 100KB 넘으면 캐시 없이 동작
   return out;
 }
+function clearCache() { Object.keys(HEADERS).forEach(dropCache_); }
+function apiClearCache(pw) { admin_(pw); clearCache(); return true; }
 function dropCache_(n) { delete MEMO[n]; try { CacheService.getScriptCache().remove(cacheKey_(n)); } catch (e) {} }
 function readRows_(n) {
   const v = sh_(n).getDataRange().getValues();

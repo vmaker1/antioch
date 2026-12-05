@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <title>안디옥 모임방</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta charset="utf-8">
 <style>
@@ -120,7 +122,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
-const AD_ACT = ['apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+const AD_ACT = ['apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
 let BUSY = 0;
 function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
@@ -209,7 +211,12 @@ async function init() {
     const pw = load('adm');
     // 1) 휴대폰에 저장해 둔 지난 화면을 먼저 바로 보여 주고
     BOOT = load('boot_' + SPACE);
-    if (BOOT) {
+    if (!BOOT && !pw && !SES) {
+      // 처음 여는 휴대폰: 서버를 기다리지 않고 화면 틀부터 바로 보여 준다
+      const sw = SPACE === 'sinwoo';
+      BOOT = { title: sw ? '안디옥 신우회' : '안디옥 초중고등부', depts: [sw ? '신우회' : '초중고등부'], members: [], ads: [], times: [], warn: '', loading: true };
+      setTitle(); loginView();
+    } else if (BOOT) {
       setTitle();
       if (!pw && SES && load('my_' + SPACE)) { MY = load('my_' + SPACE); showMember(false); }
       else if (!pw && !SES) loginView();
@@ -224,7 +231,11 @@ async function init() {
       if (r.my) { MY = r.my; store('my_' + SPACE, MY); return showMember(true); }
       toast(r.myError || '다시 로그인해 주세요'); return logout();
     }
-    if (VIEW !== 'login' || changedBoot) loginView();
+    if (VIEW !== 'login') loginView();
+    else if (changedBoot) {
+      // 비밀번호를 치는 중이면 화면을 갈아엎지 않고 이름 목록만 채운다
+      if ($('#lPin') && $('#lPin').value) fillNames(); else loginView();
+    }
   } catch (e) { $('#app').innerHTML = '<div class="card">문제가 생겼어요: ' + esc(e) + '</div>'; }
 }
 
@@ -249,7 +260,10 @@ function loginView() {
 function fillNames() {
   const d = $('#lDept').value;
   const ms = BOOT.members.filter(m => m.dept === d);
+  if (BOOT.loading) { $('#lName').innerHTML = '<option value="">이름 불러오는 중…</option>'; return; }
+  const keep = $('#lName').value;
   $('#lName').innerHTML = ms.length ? ms.map(m => '<option value="' + m.id + '">' + esc(m.name) + (m.hasPin ? '' : ' (처음)') + '</option>').join('') : '<option value="">아직 등록된 사람이 없어요</option>';
+  if (keep && ms.some(m => m.id === keep)) $('#lName').value = keep;
 }
 async function doLogin() {
   const id = $('#lName').value, pin = $('#lPin').value.trim();
@@ -546,6 +560,7 @@ function renderAdmin() {
       pendCard('데나리온 확인 대기', 'den', AD.pendDen, r => esc(r.name) + ' · ' + esc(r.item) + ' <b>+' + r.pt + '</b> <span class="muted">' + esc(r.date) + '</span>') +
       AD.links.map((l, i) => '<div class="card"><h3>📱 ' + esc(l.label) + ' · 오늘의 출석 QR</h3>' + (l.token ? '<div id="qrbox' + i + '" style="display:flex;justify-content:center;padding:10px;background:#fff"></div><p class="muted">교회 입구 태블릿이나 휴대폰에 띄워 두세요. 매일 바뀌어서 집에서는 못 찍어요. QR로 들어온 출석은 바로 승인돼요. (예배 전이나 끝난 뒤에 찍기)</p><div class="row"><button class="btn sm" onclick="qrBig(' + i + ')">크게 띄우기</button><button class="btn sm sub" onclick="copyText(spaceLink(AD.links[' + i + '].space))">' + esc(l.label) + ' 회원용 링크 복사</button></div>' : '<p class="muted">QR을 만들지 못했어요.</p>') + '</div>').join('') +
       '<div class="card"><h3>최근 출석 기록</h3>' + (AD.recentAtt.length ? '<ul class="list">' + AD.recentAtt.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.dept) + '</span> <span class="tag">' + esc(r.kind) + '</span>' + stTag(r.status) + (r.by === 'QR' ? ' <span class="tag">QR</span>' : '') + (r.status === '승인' ? ' <button class="btn sm sub" onclick="decide(\'att\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+    if (!AD.scope.limited) v.insertAdjacentHTML('beforeend', '<div class="card"><h3>🔄 시트 새로 읽기</h3><p class="muted">앱이 빨라지도록 시트 내용을 서버에 저장해 두고 써요. 구글시트를 손으로 직접 고쳤을 때만 눌러 주세요.</p><button class="btn sub" onclick="clearCacheNow()">시트 새로 읽기</button></div>');
     AD.links.forEach((l, i) => { if (l.token) drawQr($('#qrbox' + i), qrLink(l), 180); });
   }
   if (TAB === 'den') {
@@ -613,6 +628,7 @@ async function showStats(id) {
     window.scrollTo(0, 0);
   } catch (e) { toast(e); }
 }
+async function clearCacheNow() { try { await call('apiClearCache', ADMIN); toast('시트를 새로 읽었어요'); renderAdmin(); } catch (e) { toast(e); } }
 async function adminDen() {
   try { await call('apiAdminDen', ADMIN, $('#tMem').value, $('#tItem').value, $('#tDate').value, $('#tPt') ? $('#tPt').value : '', $('#tMemo').value); toast('넣었어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
