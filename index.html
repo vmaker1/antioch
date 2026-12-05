@@ -72,6 +72,11 @@
   #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
   #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
   #qrbig.on{display:flex}
+  #modal{position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:80;display:none;align-items:center;justify-content:center;padding:24px}
+  #modal.on{display:flex}
+  #modal .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  #modal .msg{font-size:16px;white-space:pre-wrap;margin-bottom:6px}
+  #modal .row .btn{margin-top:14px}
   .chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 0 0;border-bottom:1px solid var(--line)}
   .chart .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
   .chart .b{width:100%;background:var(--main);border-radius:6px 6px 0 0;min-height:2px}
@@ -99,6 +104,7 @@
   <button class="btn sub hide" id="lockAdmin" style="max-width:240px" onclick="LOCKSKIP=true;lockCheck()">선생님 업무로 잠깐 열기</button>
 </div>
 <div id="toast"></div>
+<div id="modal"><div class="box"><div class="msg" id="mMsg"></div><div id="mIn"></div><div class="row"><button class="btn sub" id="mNo">취소</button><button class="btn" id="mOk">확인</button></div></div></div>
 <div id="qrbig" onclick="this.classList.remove('on')"><h2 style="margin:0 0 6px">📱 오늘의 출석 QR</h2><p class="muted" id="qrbigDate"></p><div id="qrbigCode"></div><p class="muted">카메라로 찍으면 바로 출석돼요 · 화면을 누르면 닫혀요</p></div>
 
 <script>
@@ -126,6 +132,23 @@ let QRK = '';
 
 function store(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+// 브라우저 기본 팝업(주소가 같이 뜨는 창) 대신 쓰는 앱 안 팝업
+function ask(msg, o) {
+  o = o || {};
+  return new Promise(done => {
+    $('#mMsg').textContent = msg;
+    $('#mIn').innerHTML = o.input === 'password' ? '<input id="mVal" type="password" autocomplete="current-password">'
+      : o.input === 'text' ? '<textarea id="mVal" readonly></textarea>' : '';
+    if (o.input === 'text') $('#mVal').value = o.value || '';
+    $('#mNo').classList.toggle('hide', !!o.okOnly);
+    $('#mOk').textContent = o.ok || '확인';
+    const end = v => { $('#modal').classList.remove('on'); done(v); };
+    $('#mOk').onclick = () => end(o.input === 'password' ? $('#mVal').value : true);
+    $('#mNo').onclick = () => end(o.input === 'password' ? null : false);
+    $('#modal').classList.add('on');
+    const f = $('#mVal'); if (f) { f.focus(); if (o.input === 'text') f.select(); f.onkeydown = e => { if (e.key === 'Enter' && o.input === 'password') $('#mOk').click(); }; }
+  });
+}
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); }
 function kst() {
   const d = new Date(Date.now() + 9 * 3600e3);
@@ -322,7 +345,7 @@ function copyText(t) {
   let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
   document.body.removeChild(ta);
   if (ok) toast('복사했어요. 카톡방에 붙여 넣어 주세요');
-  else prompt('아래 글을 길게 눌러 복사해 주세요', t);
+  else ask('아래 글을 길게 눌러 복사해 주세요', { input: 'text', value: t, okOnly: true, ok: '닫기' });
 }
 function shareAd(n) { copyText('📢 ' + n.title + '\n' + (n.body || '') + (n.link ? '\n' + n.link : '')); }
 function statsCard(title, st) {
@@ -354,7 +377,7 @@ function histList(h) {
 async function denPick(code) {
   if (worship()) return lockCheck();
   const it = MY.den.items.find(i => i.code === code), d = $('#dDate').value;
-  if (!confirm(d + ' · ' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
+  if (!await ask(d + '\n' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
   try { await call('apiDen', SES.id, SES.pin, code, d); toast('체크했어요! 선생님 확인 후 들어가요 ✨'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
   catch (e) { toast(e); }
 }
@@ -379,7 +402,7 @@ async function saveMe() {
 
 /* ── 선생님·관리자 ── */
 async function adminLogin() {
-  const pw = prompt('관리자 비밀번호');
+  const pw = await ask('관리자 비밀번호를 넣어 주세요', { input: 'password' });
   if (!pw) return;
   ADMIN = pw;
   try { await adminHome(); store('adm', pw); } catch (e) { ADMIN = null; }
@@ -464,7 +487,7 @@ async function decideSel(kind, status) {
   await decide(kind, ids, status);
 }
 async function decide(kind, ids, status) {
-  if (status === '반려' && !confirm(ids.length + '건을 반려(취소)할까요?')) return;
+  if (status === '반려' && !await ask(ids.length + '건을 반려(취소)할까요?')) return;
   try { await call('apiDecide', ADMIN, kind, ids, status); toast(status + ' 처리했어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
 async function showStats(id) {
@@ -479,7 +502,7 @@ async function adminDen() {
   try { await call('apiAdminDen', ADMIN, $('#tMem').value, $('#tItem').value, $('#tDate').value, $('#tPt') ? $('#tPt').value : '', $('#tMemo').value); toast('넣었어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
 async function tithe() {
-  if (!confirm('이번 달 십일조(잔액의 10%)를 모두에게서 뺄까요?')) return;
+  if (!await ask('이번 달 십일조(잔액의 10%)를 모두에게서 뺄까요?')) return;
   try { const r = await call('apiTithe', ADMIN); toast(r.length ? '처리 완료: ' + r.join(', ') : '뺄 잔액이 없어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
 async function addNotice() {
@@ -488,7 +511,7 @@ async function addNotice() {
 async function addKakao() {
   try { await call('apiKakao', ADMIN, $('#kName').value, $('#kDept').value, $('#kLink').value); toast('카톡방을 연결했어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
-async function kakaoDel(id) { if (!confirm('이 카톡방 연결을 뺄까요?')) return; try { await call('apiKakaoDel', ADMIN, id); reloadAdmin(); } catch (e) { toast(e); } }
+async function kakaoDel(id) { if (!await ask('이 카톡방 연결을 뺄까요?')) return; try { await call('apiKakaoDel', ADMIN, id); reloadAdmin(); } catch (e) { toast(e); } }
 function expandLinks(ad) {
   ad.links = ad.links.flatMap(l => l.space === 'sinwoo'
     ? [Object.assign({}, l, { kind: '예배', label: l.label + ' 예배' }), Object.assign({}, l, { kind: '모임', label: l.label + ' 모임' })]
@@ -518,7 +541,7 @@ async function saveMem() {
 async function noticeShow(id, show) { try { await call('apiNoticeShow', ADMIN, id, show); reloadAdmin(); } catch (e) { toast(e); } }
 async function setStatus(id, st) { try { await call('apiMemberStatus', ADMIN, id, st); toast('‘' + st + '’(으)로 바꿨어요'); reloadAdmin(); } catch (e) { toast(e); } }
 async function resetPin(id) {
-  if (!confirm('비밀번호를 초기화할까요? 다음 로그인 때 새로 정하게 돼요.')) return;
+  if (!await ask('비밀번호를 초기화할까요?\n다음 로그인 때 새로 정하게 돼요.')) return;
   try { await call('apiResetPin', ADMIN, id); toast('초기화했어요'); reloadAdmin(); } catch (e) { toast(e); }
 }
 
