@@ -297,7 +297,6 @@ function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_'
 const UNITS = ['본부대', '수송대', '의무대', '장정대', '통신대', '기타'];
 const UNIT_SUB = { '본부대': ['지원소대', '경비소대'] };
 const RANKS = ['이병', '일병', '상병', '병장', '하사', '중사', '상사', '소위', '중위', '대위', '기타'];
-const CHURCH = ['꾸준히 다녀요', '가끔 다녀요', '예전에 다녔어요', '처음이에요'];
 const BAPT = ['세례 받았어요', '유아세례·입교', '학습만 받았어요', '아직 안 받았어요', '잘 모르겠어요'];
 function opt(list, v, blank) { return (blank ? '<option value="">' + blank + '</option>' : '') + list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join(''); }
 function splitUnit(u) { const a = String(u || '').split(' · '); return { main: a[0] || '', sub: a[1] || '' }; }
@@ -311,8 +310,8 @@ function soldierHtml(p, v) {
     '<div class="row"><div><label>생년월일</label><input id="' + p + 'Birth" type="date" value="' + esc(v.birth) + '"></div><div><label>거주지역 (도시)</label><input id="' + p + 'City" placeholder="예: 부천" value="' + esc(v.city) + '"></div></div>' +
     '<div class="row"><div><label>입대일</label><input id="' + p + 'In" type="date" value="' + esc(v.inDate) + '"></div><div><label>전역일</label><input id="' + p + 'Out" type="date" value="' + esc(v.outDate) + '"></div></div>' +
     '<p class="muted" style="margin:12px 0 0">아래는 선택이에요 🙂</p>' +
-    '<div class="row"><div><label>교회 출석</label><select id="' + p + 'Church">' + opt(CHURCH, v.church, '선택 안 함') + '</select></div>' +
-    '<div><label>세례</label><select id="' + p + 'Bapt">' + opt(BAPT, v.baptism, '선택 안 함') + '</select></div></div>' +
+    '<label>입대 전 다니던 교회</label><input id="' + p + 'Church" placeholder="예: 부천 ○○교회 (없으면 비워 두세요)" value="' + esc(v.church) + '">' +
+    '<label>세례</label><select id="' + p + 'Bapt">' + opt(BAPT, v.baptism, '선택 안 함') + '</select>' +
     '<label>교회 봉사 경험</label><input id="' + p + 'Serve" placeholder="예: 찬양팀, 주일학교 교사" value="' + esc(v.serve) + '">' +
     '<label>나의 달란트(재능)</label><input id="' + p + 'Talent" placeholder="예: 기타·드럼, 영상편집, 요리, 운동" value="' + esc(v.talent) + '">' +
     '<input type="hidden" id="' + p + 'SubInit" value="' + esc(sub) + '">';
@@ -512,7 +511,7 @@ function soldierInfo(m) {
   return '<div style="font-size:13px;margin-top:4px;background:#f7f8fa;border-radius:10px;padding:8px 10px">' +
     '<div><b>' + esc(m.unit || '부대 미입력') + '</b> ' + esc(m.rank) + (m.outDate ? ' · 전역 ' + esc(m.outDate) + ' <span class="tag acc">' + dday(m.outDate) + '</span>' : '') + '</div>' +
     '<div>' + line('생년월일', m.birth ? m.birth + ' (' + age(m.birth) + ')' : '') + line('사는 곳', m.city) + line('입대', m.inDate) + '</div>' +
-    '<div>' + line('교회', m.church) + line('세례', m.baptism) + '</div>' +
+    '<div>' + line('다니던 교회', m.church) + line('세례', m.baptism) + '</div>' +
     '<div>' + line('봉사 경험', m.serve) + line('달란트', m.talent) + '</div></div>';
 }
 // 신우회 한눈에 보기: 부대별 인원, 곧 전역, 세례·교회 현황, 달란트
@@ -528,7 +527,7 @@ function sinwooSummary() {
     '<label>부대별</label><div>' + chips(cnt(ms, m => splitUnit(m.unit).main)) + '</div>' +
     '<label>계급별</label><div>' + chips(cnt(ms, m => m.rank)) + '</div>' +
     '<label>세례</label><div>' + chips(cnt(ms, m => m.baptism)) + '</div>' +
-    '<label>교회 출석</label><div>' + chips(cnt(ms, m => m.church)) + '</div>' +
+    '<label>입대 전 교회</label><div>' + chips(cnt(ms, m => m.church ? '다니던 교회 있음' : '없음·미입력')) + '</div>' +
     (soon.length ? '<label>곧 전역</label><ul class="list">' + soon.map(m => '<li>' + esc(m.name) + ' <span class="muted">' + esc(splitUnit(m.unit).main) + '</span> <span class="tag acc">' + dday(m.outDate) + '</span></li>').join('') + '</ul>' : '') +
     (talents.length ? '<label>달란트</label><div style="font-size:13px">' + talents.join(' · ') + '</div>' : '') + '</div>';
 }
