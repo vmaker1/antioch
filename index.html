@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<title>안디옥 모임방</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<meta charset="utf-8">
+<style>
+  :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2a37;--sub:#6b7280;--line:#e5e1d8;--main:#1e3a5f;--accent:#c8873a;--ok:#2f7d4f;--no:#b23b3b;--wait:#a86b00;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+  header{background:var(--main);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.3px}
+  header small{opacity:.8;font-size:12px}
+  header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:4px 10px;font-size:12px}
+  main{max-width:640px;margin:0 auto;padding:14px 14px 90px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 8px;font-size:15px}
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;font-family:inherit}
+  textarea{min-height:80px;resize:vertical}
+  .btn{display:inline-block;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--main);color:#fff;cursor:pointer;width:100%;margin-top:12px}
+  .btn.sub{background:#eef1f5;color:var(--main)}
+  .btn.acc{background:var(--accent)}
+  .btn.sm{width:auto;padding:6px 10px;font-size:13px;margin:0}
+  .btn.ok{background:var(--ok)} .btn.no{background:var(--no)}
+  .btn:disabled{opacity:.5}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>*{flex:1}
+  .muted{color:var(--sub);font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:#f3f5f9;border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:22px;color:var(--main)}
+  .stat span{font-size:12px;color:var(--sub)}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{padding:10px 0;border-bottom:1px solid var(--line)}
+  .list li:last-child{border:0}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#eef1f5;color:var(--main);margin-right:4px}
+  .tag.ok{background:#e4f3ea;color:var(--ok)} .tag.no{background:#f8e5e5;color:var(--no)} .tag.wait{background:#fbf0dc;color:var(--wait)}
+  .tag.acc{background:#fbeedd;color:var(--accent)}
+  .items{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .item{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;text-align:left;font-size:14px;cursor:pointer;font-family:inherit}
+  .item b{display:block;font-size:20px;color:var(--accent)}
+  .item small{color:var(--sub)}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6}
+  nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:12px;color:var(--sub);font-family:inherit}
+  nav.tabs button i{display:block;font-style:normal;font-size:19px}
+  nav.tabs button.on{color:var(--main);font-weight:700}
+  .board .bar{position:relative;height:26px;background:#f3f5f9;border-radius:8px;margin:6px 0;overflow:hidden}
+  .board .fill{position:absolute;left:0;top:0;bottom:0;background:#b9cbe6;border-radius:8px}
+  .board .band{position:absolute;top:0;bottom:0;opacity:.28}
+  .board .lbl{position:absolute;left:8px;top:3px;font-size:13px;color:var(--ink);font-weight:600}
+  .board .val{position:absolute;right:8px;top:3px;font-size:13px;font-weight:700}
+  .dday{font-size:28px;font-weight:800;color:var(--accent)}
+  #lock{position:fixed;inset:0;background:linear-gradient(160deg,#1e3a5f,#0f1f33);color:#fff;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
+  #lock.on{display:flex}
+  #lock .big{font-size:64px;margin-bottom:10px}
+  #lock h2{margin:0 0 6px;font-size:22px}
+  #lock p{max-width:380px;opacity:.9;font-size:16px}
+  #lock .time{margin-top:6px;padding:6px 14px;border:1px solid rgba(255,255,255,.4);border-radius:99px;font-size:14px}
+  #toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:90%;text-align:center}
+  .warnbox{background:#fff7e8;border:1px solid #f0d9ad;border-radius:12px;padding:10px 12px;font-size:13px;color:#7a5200;margin-bottom:12px}
+  .chk{width:auto;margin-right:8px;transform:scale(1.2)}
+  .hide{display:none!important}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .seg button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;font-family:inherit}
+  .seg button.on{background:var(--main);color:#fff;border-color:var(--main)}
+  .spin{text-align:center;padding:40px;color:var(--sub)}
+  .kakao{display:block;background:#fee500;color:#191919;border-radius:10px;padding:10px 12px;margin-top:8px;text-decoration:none;font-weight:600}
+  .ad{border-left:4px solid var(--accent);padding-left:10px;margin:8px 0}
+  .linkbtn{display:inline-block;margin-top:6px;font-size:13px;color:var(--main);font-weight:600}
+  #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
+  #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+  #qrbig.on{display:flex}
+  .chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 0 0;border-bottom:1px solid var(--line)}
+  .chart .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+  .chart .b{width:100%;background:var(--main);border-radius:6px 6px 0 0;min-height:2px}
+  .chart .b.now{background:var(--accent)}
+  .chart .n{font-size:11px;font-weight:700;margin-bottom:2px}
+  .xl{display:flex;gap:6px}.xl span{flex:1;text-align:center;font-size:10px;color:var(--sub)}
+  .cat{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+  .cat .t{width:72px;color:var(--sub)}.cat .g{flex:1;height:12px;background:#f3f5f9;border-radius:6px;overflow:hidden}.cat .g i{display:block;height:100%;background:var(--accent)}
+  .cat b{width:40px;text-align:right}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title">안디옥 모임방</h1><small id="who"></small></div>
+  <button id="logout" class="hide" onclick="logout()">나가기</button>
+</header>
+<main id="app"><div class="spin">불러오는 중…</div></main>
+<nav class="tabs hide" id="tabs"></nav>
+
+<div id="lock">
+  <div class="big">📵</div>
+  <h2>지금은 예배 시간이에요</h2>
+  <div class="time" id="lockName"></div>
+  <p id="lockMsg"></p>
+  <button class="btn sub hide" id="lockAdmin" style="max-width:240px" onclick="LOCKSKIP=true;lockCheck()">선생님 업무로 잠깐 열기</button>
+</div>
+<div id="toast"></div>
+<div id="qrbig" onclick="this.classList.remove('on')"><h2 style="margin:0 0 6px">📱 오늘의 출석 QR</h2><p class="muted" id="qrbigDate"></p><div id="qrbigCode"></div><p class="muted">카메라로 찍으면 바로 출석돼요 · 화면을 누르면 닫혀요</p></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* ▼▼ Apps Script를 '웹 앱'으로 배포한 뒤 나온 주소를 여기에 붙여 넣으세요 ▼▼ */
+const API_URL = 'https://script.google.com/macros/s/여기에_배포_ID/exec';
+/* ▲▲ ------------------------------------------------------------------ ▲▲ */
+async function call(fn, ...args) {
+  let res;
+  try {
+    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) });
+  } catch (e) { throw '인터넷 연결을 확인해 주세요.'; }
+  let j;
+  try { j = await res.json(); } catch (e) { throw '서버 응답이 이상해요. API_URL과 배포 설정(모든 사용자)을 확인해 주세요.'; }
+  if (!j.ok) throw j.error || '문제가 생겼어요.';
+  return j.data;
+}
+let BOOT = null, SES = null, ADMIN = null, LOCKSKIP = false, MY = null, AD = null, TAB = 'home', QRT = '', SPACE = 'school';
+const getLoc = async () => ({ parameter: Object.fromEntries(new URLSearchParams(location.search)) });
+const pageUrl = () => location.origin + location.pathname;
+const spaceLink = sp => pageUrl() + '?s=' + sp;
+const qrLink = l => spaceLink(l.space) + '&qr=' + l.token + (l.kind ? '&k=' + encodeURIComponent(l.kind) : '');
+let QRK = '';
+
+function store(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); }
+function kst() {
+  const d = new Date(Date.now() + 9 * 3600e3);
+  return { dow: '일월화수목금토'[d.getUTCDay()], hm: String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'), date: d.toISOString().slice(0, 10) };
+}
+function worship() { if (!BOOT) return null; const n = kst(); return BOOT.times.find(t => t.d === n.dow && n.hm >= t.s && n.hm < t.e) || null; }
+function lockCheck() {
+  const w = worship(), el = $('#lock');
+  if (!w) LOCKSKIP = false;
+  if (w && !(ADMIN && LOCKSKIP)) {
+    $('#lockName').textContent = w.n + ' · ' + w.s + '~' + w.e;
+    $('#lockMsg').textContent = BOOT.warn;
+    $('#lockAdmin').classList.toggle('hide', !ADMIN);
+    el.classList.add('on');
+  } else el.classList.remove('on');
+}
+function dday(d) {
+  if (!d) return '';
+  const t = new Date(kst().date + 'T00:00:00Z'), e = new Date(d + 'T00:00:00Z');
+  const n = Math.round((e - t) / 864e5);
+  return n > 0 ? 'D-' + n : n === 0 ? 'D-DAY' : '전역 ' + (-n) + '일 지남';
+}
+function stTag(s) { return '<span class="tag ' + (s === '승인' ? 'ok' : s === '반려' ? 'no' : 'wait') + '">' + esc(s) + '</span>'; }
+function setTabs(list) {
+  const nav = $('#tabs');
+  if (!list) { nav.classList.add('hide'); return; }
+  nav.classList.remove('hide');
+  nav.innerHTML = list.map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" onclick="go(\'' + t[0] + '\')"><i>' + t[1] + '</i>' + t[2] + '</button>').join('');
+}
+
+/* ── 시작 ── */
+async function init() {
+  try {
+    const loc = await getLoc();
+    const prm = (loc && loc.parameter) || {};
+    QRT = prm.qr || ''; QRK = prm.k || '';
+    SPACE = prm.s === 'sinwoo' ? 'sinwoo' : 'school';
+    BOOT = await call('apiBoot', SPACE);
+    $('#title').textContent = BOOT.title; document.title = BOOT.title;
+    if (QRT) history.replaceState(null, '', spaceLink(SPACE));
+    lockCheck(); setInterval(lockCheck, 20000);
+    SES = load('ses_' + SPACE);
+    const pw = load('adm');
+    if (pw) { ADMIN = pw; return adminHome(); }
+    if (SES) return memberHome();
+    loginView();
+  } catch (e) { $('#app').innerHTML = '<div class="card">문제가 생겼어요: ' + esc(e) + '</div>'; }
+}
+
+/* ── 로그인 / 등록 ── */
+function loginView() {
+  setTabs(null); $('#logout').classList.add('hide'); $('#who').textContent = '';
+  const opts = BOOT.depts.map(d => '<option>' + d + '</option>').join('');
+  const ads = (BOOT.ads || []).length ? '<div class="card"><h3>📢 알려드려요</h3>' + BOOT.ads.map(adHtml).join('') + '</div>' : '';
+  $('#app').innerHTML = (QRT ? '<div class="warnbox">📱 QR 출석 중이에요. 로그인하면 바로 출석이 체크돼요.</div>' : '') + `
+  <div class="card"><h3>들어가기</h3>
+    <label>부서</label><select id="lDept" onchange="fillNames()">${opts}</select>
+    <label>이름</label><select id="lName"></select>
+    <label>비밀번호 (숫자 4자리)</label><input id="lPin" type="password" inputmode="numeric" maxlength="4" placeholder="처음이면 앞으로 쓸 4자리를 정해 주세요">
+    <button class="btn" onclick="doLogin()">들어가기</button>
+  </div>
+  <div class="card"><h3>처음 오셨나요? 👋</h3><p class="muted">목록에 이름이 없으면 새로 등록해 주세요.</p>
+    <button class="btn acc" onclick="regView()">새로 등록하기</button></div>
+  <button class="btn sub" onclick="adminLogin()">선생님·관리자</button>` + ads;
+  fillNames();
+}
+function fillNames() {
+  const d = $('#lDept').value;
+  const ms = BOOT.members.filter(m => m.dept === d);
+  $('#lName').innerHTML = ms.length ? ms.map(m => '<option value="' + m.id + '">' + esc(m.name) + (m.hasPin ? '' : ' (처음)') + '</option>').join('') : '<option value="">아직 등록된 사람이 없어요</option>';
+}
+async function doLogin() {
+  const id = $('#lName').value, pin = $('#lPin').value.trim();
+  if (!id) return toast('이름을 골라 주세요');
+  try {
+    const r = await call('apiLogin', id, pin);
+    SES = { id, pin }; store('ses_' + SPACE, SES);
+    if (r.first) toast('비밀번호가 저장됐어요. 다음부터 이 번호로 들어와요');
+    memberHome();
+  } catch (e) { toast(e); }
+}
+function regView() {
+  const opts = BOOT.depts.map(d => '<option>' + d + '</option>').join('');
+  $('#app').innerHTML = `
+  <div class="card"><h3>새로 등록하기</h3>
+    <label>부서</label><select id="rDept" onchange="$('#rSoldier').classList.toggle('hide',this.value!=='신우회')">${opts}</select>
+    <label>이름</label><input id="rName">
+    <label>연락처 (선택)</label><input id="rPhone" inputmode="tel" placeholder="010-">
+    <div id="rSoldier" class="${BOOT.depts[0] === '신우회' ? '' : 'hide'}">
+      <div class="warnbox">🔒 부대·계급·전역일은 본인과 담당 선생님만 볼 수 있어요. 부대는 ‘○○대대’처럼 짧게 적어 주세요.</div>
+      <div class="row"><div><label>부대 (약칭)</label><input id="rUnit"></div><div><label>계급</label>
+        <select id="rRank"><option value="">선택</option><option>이병</option><option>일병</option><option>상병</option><option>병장</option><option>하사</option><option>중사</option><option>상사</option><option>소위</option><option>중위</option><option>대위</option><option>기타</option></select></div></div>
+      <div class="row"><div><label>입대일</label><input id="rIn" type="date"></div><div><label>전역일</label><input id="rOut" type="date"></div></div>
+    </div>
+    <label>비밀번호 (숫자 4자리)</label><input id="rPin" type="password" inputmode="numeric" maxlength="4">
+    <button class="btn acc" onclick="doReg()">등록하기</button>
+    <button class="btn sub" onclick="loginView()">돌아가기</button>
+  </div>`;
+}
+async function doReg() {
+  const f = { dept: $('#rDept').value, name: $('#rName').value.trim(), phone: $('#rPhone').value.trim(), pin: $('#rPin').value.trim(),
+    unit: $('#rUnit').value.trim(), rank: $('#rRank').value, inDate: $('#rIn').value, outDate: $('#rOut').value };
+  if (f.dept !== '신우회') { f.unit = f.rank = f.inDate = f.outDate = ''; }
+  try {
+    const r = await call('apiRegister', f);
+    SES = { id: r.id, pin: f.pin }; store('ses_' + SPACE, SES);
+    BOOT = await call('apiBoot', SPACE);
+    toast('환영해요! 등록이 끝났어요 🙌');
+    memberHome();
+  } catch (e) { toast(e); }
+}
+function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); loginView(); }
+
+/* ── 회원 화면 ── */
+async function memberHome() {
+  $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
+  try { MY = await call('apiMy', SES.id, SES.pin); }
+  catch (e) { toast(e); return logout(); }
+  if (MY.profile.space !== SPACE) { toast('다른 모임 링크예요. 우리 모임 링크로 들어와 주세요'); return logout(); }
+  $('#who').textContent = MY.profile.dept + ' · ' + MY.profile.name;
+  $('#logout').classList.remove('hide');
+  renderMember();
+  if (QRT) {
+    const tk = QRT; QRT = '';
+    try { const r = await call('apiQr', SES.id, SES.pin, tk, QRK); toast(r.msg); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+    catch (e) { toast(e); }
+  }
+}
+function memberTabs() {
+  const t = [['home', '🏠', '홈'], ['check', '✅', MY.den ? '데나리온' : '출석']];
+  t.push(['pray', '🙏', '기도제목'], ['me', '👤', '내 정보']);
+  return t;
+}
+function go(t) { TAB = t; ADMIN ? renderAdmin() : renderMember(); window.scrollTo(0, 0); }
+function renderMember() {
+  setTabs(memberTabs());
+  const p = MY.profile, v = $('#app');
+  if (TAB === 'home') {
+    let s = '<div class="stats">' + (MY.attKinds
+      ? '<div class="stat"><b>' + MY.attKinds['예배'] + '</b><span>예배 출석</span></div><div class="stat"><b>' + MY.attKinds['모임'] + '</b><span>모임 출석</span></div>'
+      : '<div class="stat"><b>' + MY.attCount + '</b><span>누적 출석</span></div>');
+    if (MY.den) s += '<div class="stat"><b>' + MY.den.balance + '</b><span>데나리온</span></div>';
+    if (p.dept === '신우회' && p.outDate) s += '<div class="stat"><b style="font-size:17px">' + dday(p.outDate) + '</b><span>전역까지</span></div>';
+    if (p.status === '새가족') s += '<div class="stat"><b>' + Math.min(MY.attCount, MY.crit) + '/' + MY.crit + '</b><span>새가족 출석</span></div>';
+    s += '</div>';
+    v.innerHTML = '<div class="card"><h3>' + esc(p.name) + '님, 반가워요 😊</h3>' + s + '</div>' +
+      (MY.kakao.length ? '<div class="card"><h3>💬 우리 카톡방</h3>' + MY.kakao.map(k => '<a class="kakao" href="' + esc(k.link) + '" target="_blank">💬 ' + esc(k.name) + ' 들어가기</a>').join('') + '</div>' : '') +
+      (MY.den ? statsCard('📈 나의 데나리온', MY.den.stats) + boardCard(MY.den.board, MY.den.bands, p.name) : '') +
+      '<div class="card"><h3>📢 공지·광고</h3>' + (MY.notices.length ? MY.notices.map(adHtml).join('') : '<p class="muted">아직 공지가 없어요.</p>') + '</div>';
+  }
+  if (TAB === 'check') {
+    const today = kst().date;
+    const head = '<div class="warnbox">📵 예배 시간(' + BOOT.times.map(t => t.d + ' ' + t.s + '~' + t.e).join(', ') + ')에는 체크할 수 없어요. 예배 전후에 체크하고, 예배 중엔 휴대폰을 내려놓아요.</div>';
+    if (MY.den) {
+      v.innerHTML = head + '<div class="card"><h3>오늘 한 것 체크하기</h3><label>날짜</label><input id="dDate" type="date" max="' + today + '" value="' + today + '">' +
+        '<p class="muted" style="margin-top:8px">체크하면 ‘확인 대기’로 올라가고, 선생님이 확인하면 잔액에 들어가요. (대기 ' + MY.den.pending + '건)</p>' +
+        '<div class="items">' + MY.den.items.map(i => '<button class="item" onclick="denPick(\'' + i.code + '\')"><b>+' + i.pt + '</b>' + esc(i.name) + '<br><small>' + [i.day ? i.day + '요일' : '', i.after ? i.after + ' 이후' : '', i.wmax ? '주 ' + i.wmax + '회' : ''].filter(Boolean).join(' · ') + '</small></button>').join('') + '</div>' +
+        '<p class="muted" style="margin-top:10px">앞자리·예배 준비(찬양팀·방송팀)·대표기도·한 주 미션·특별행사는 선생님이 확인해서 넣어 줘요.</p></div>' +
+        '<div class="card"><h3>내 데나리온 기록</h3>' + histList(MY.den.history) + '</div>';
+    } else {
+      v.innerHTML = head + '<div class="card"><h3>출석 체크</h3><label>날짜</label><input id="aDate" type="date" max="' + today + '" value="' + today + '">' +
+        '<div class="row"><button class="btn" onclick="checkIn(\'예배\')">⛪ 예배 출석</button><button class="btn acc" onclick="checkIn(\'모임\')">🤝 모임 출석</button></div>' +
+        (p.status === '새가족' ? '<p class="muted">새가족은 출석 ' + MY.crit + '번이 채워지면 담당 선생님께 연결돼요. (지금 ' + MY.attCount + '번)</p>' : '') + '</div>' +
+        '<div class="card"><h3>내 출석 기록</h3>' + (MY.attendance.length ? '<ul class="list">' + MY.attendance.map(a => '<li>' + esc(a.date) + ' ' + (a.kind ? '<span class="tag">' + esc(a.kind) + '</span>' : '') + stTag(a.status) + '</li>').join('') + '</ul>' : '<p class="muted">아직 기록이 없어요.</p>') + '</div>';
+    }
+  }
+  if (TAB === 'pray') {
+    v.innerHTML = '<div class="card"><h3>기도제목 · 고민 나누기</h3><textarea id="pText" placeholder="요즘 마음에 있는 것, 함께 기도받고 싶은 것을 적어 주세요"></textarea>' +
+      '<label style="display:flex;align-items:center;color:var(--ink)"><input type="checkbox" id="pPub" class="chk">같은 부서 사람들과 나누기 (체크 안 하면 선생님만 봐요)</label>' +
+      '<button class="btn" onclick="addPray()">올리기</button></div>' +
+      '<div class="card"><h3>우리 부서 기도제목</h3>' + (MY.prays.length ? '<ul class="list">' + MY.prays.map(r => '<li><b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.date) + '</span> ' + (r.mine && !r.pub ? '<span class="tag">선생님만</span>' : '') + '<div style="white-space:pre-wrap">' + esc(r.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 올라온 기도제목이 없어요.</p>') + '</div>';
+  }
+  if (TAB === 'me') {
+    const sol = p.dept === '신우회';
+    v.innerHTML = '<div class="card"><h3>내 정보</h3><p class="muted">' + esc(p.dept) + ' · 상태 <span class="tag acc">' + esc(p.status) + '</span></p>' +
+      (sol ? '<div class="warnbox">🔒 부대·계급·전역일은 본인과 담당 선생님만 봐요.</div><div class="row"><div><label>부대</label><input id="mUnit" value="' + esc(p.unit) + '"></div><div><label>계급</label><input id="mRank" value="' + esc(p.rank) + '"></div></div>' +
+        '<div class="row"><div><label>입대일</label><input id="mIn" type="date" value="' + esc(p.inDate) + '"></div><div><label>전역일</label><input id="mOut" type="date" value="' + esc(p.outDate) + '"></div></div>' +
+        (p.outDate ? '<p>전역까지 <span class="dday">' + dday(p.outDate) + '</span></p>' : '') : '') +
+      '<label>연락처</label><input id="mPhone" placeholder="그대로 두려면 비워 두세요">' +
+      '<label>새 비밀번호 (바꿀 때만)</label><input id="mPin" type="password" inputmode="numeric" maxlength="4">' +
+      '<button class="btn" onclick="saveMe()">저장</button></div>';
+  }
+}
+const ADS = [];
+function adHtml(n) {
+  const k = ADS.push(n) - 1;
+  return '<div class="ad"><b>' + esc(n.title) + '</b> <span class="muted">' + esc(n.date) + (n.dept ? ' · ' + esc(n.dept) : '') + '</span>' +
+    (n.body ? '<div style="white-space:pre-wrap">' + esc(n.body) + '</div>' : '') +
+    (n.link ? '<a class="linkbtn" href="' + esc(n.link) + '" target="_blank">🔗 자세히 보기</a> ' : '') +
+    '<a class="linkbtn" href="#" onclick="shareAd(ADS[' + k + ']);return false">📋 카톡용 복사</a></div>';
+}
+function copyText(t) {
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  if (ok) toast('복사했어요. 카톡방에 붙여 넣어 주세요');
+  else prompt('아래 글을 길게 눌러 복사해 주세요', t);
+}
+function shareAd(n) { copyText('📢 ' + n.title + '\n' + (n.body || '') + (n.link ? '\n' + n.link : '')); }
+function statsCard(title, st) {
+  const w = st.weeks, max = Math.max(45, ...w.map(x => x.sum));
+  const cats = Object.entries(st.cats).filter(c => c[0] !== '십일조' && c[1] > 0).sort((a, b) => b[1] - a[1]);
+  const cmax = Math.max(1, ...cats.map(c => c[1]));
+  const tithe = st.cats['십일조'] || 0;
+  return '<div class="card"><h3>' + title + '</h3><p class="muted">주별로 받은 데나리온이에요 (한 주 최대 45 + 특별행사). 주황색이 이번 주예요.</p>' +
+    '<div class="chart">' + w.map((x, i) => '<div class="col"><span class="n">' + (x.sum || '') + '</span><div class="b' + (i === w.length - 1 ? ' now' : '') + '" style="height:' + (Math.max(0, x.sum) / max * 100) + '%"></div></div>').join('') + '</div>' +
+    '<div class="xl">' + w.map(x => '<span>' + x.start.slice(5).replace('-', '/') + '</span>').join('') + '</div>' +
+    (cats.length ? '<h3 style="margin-top:14px">어디서 모았을까?</h3>' + cats.map(c => '<div class="cat"><span class="t">' + esc(c[0]) + '</span><span class="g"><i style="width:' + (c[1] / cmax * 100) + '%"></i></span><b>' + c[1] + '</b></div>').join('') : '') +
+    (tithe ? '<p class="muted">드린 십일조 합계 ' + (-tithe) + ' 데나리온 🙏</p>' : '') + '</div>';
+}
+function boardCard(board, bands, me) {
+  if (!board || !board.length) return '';
+  const max = Math.max(200, ...board.map(b => b.bal));
+  const bs = String(bands || '').split(',').map(x => x.split('-').map(Number)).filter(x => x.length === 2 && !isNaN(x[0]));
+  const colors = ['#9aa3ad', '#e8b94a', '#e0755b'];
+  const rows = board.slice().sort((a, b) => b.bal - a.bal).map(b =>
+    '<div class="bar"' + (ADMIN && b.id ? ' style="cursor:pointer" onclick="showStats(\'' + b.id + '\')"' : '') + '>' + bs.map((x, i) => '<div class="band" style="left:' + (x[0] / max * 100) + '%;width:' + ((x[1] - x[0]) / max * 100) + '%;background:' + colors[i % 3] + '"></div>').join('') +
+    '<div class="fill" style="width:' + Math.max(0, b.bal) / max * 100 + '%;' + (b.name === me ? 'background:#f2c58f' : '') + '"></div>' +
+    '<span class="lbl">' + esc(b.name) + (b.role === '교사' ? ' 🧑‍🏫' : '') + '</span><span class="val">' + b.bal + '</span></div>').join('');
+  return '<div class="card board"><h3>💰 데나리온 은행</h3>' + rows + '<p class="muted">' + (ADMIN ? '이름을 누르면 그 사람의 주별 그래프가 나와요. ' : '친구들 것은 잔액만 보여요. 자세한 기록은 본인과 선생님만 봐요. ') + '색 띠는 목표 구간이고, 매달 한 번 잔액의 10%를 십일조로 드려요.</p></div>';
+}
+function histList(h) {
+  if (!h.length) return '<p class="muted">아직 기록이 없어요.</p>';
+  return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + '</li>').join('') + '</ul>';
+}
+async function denPick(code) {
+  if (worship()) return lockCheck();
+  const it = MY.den.items.find(i => i.code === code), d = $('#dDate').value;
+  if (!confirm(d + ' · ' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
+  try { await call('apiDen', SES.id, SES.pin, code, d); toast('체크했어요! 선생님 확인 후 들어가요 ✨'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  catch (e) { toast(e); }
+}
+async function checkIn(kind) {
+  if (worship()) return lockCheck();
+  try { await call('apiCheckIn', SES.id, SES.pin, $('#aDate').value, kind); toast('출석 체크했어요 🙌'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  catch (e) { toast(e); }
+}
+async function addPray() {
+  try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); MY = await call('apiMy', SES.id, SES.pin); renderMember(); }
+  catch (e) { toast(e); }
+}
+async function saveMe() {
+  const f = { phone: $('#mPhone').value.trim(), newPin: $('#mPin').value.trim() };
+  if ($('#mUnit')) Object.assign(f, { unit: $('#mUnit').value.trim(), rank: $('#mRank').value.trim(), inDate: $('#mIn').value, outDate: $('#mOut').value });
+  try {
+    await call('apiProfile', SES.id, SES.pin, f);
+    if (f.newPin) { SES.pin = f.newPin; store('ses_' + SPACE, SES); }
+    toast('저장했어요'); MY = await call('apiMy', SES.id, SES.pin); renderMember();
+  } catch (e) { toast(e); }
+}
+
+/* ── 선생님·관리자 ── */
+async function adminLogin() {
+  const pw = prompt('관리자 비밀번호');
+  if (!pw) return;
+  ADMIN = pw;
+  try { await adminHome(); store('adm', pw); } catch (e) { ADMIN = null; }
+}
+async function adminHome() {
+  $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
+  try { AD = expandLinks(await call('apiAdmin', ADMIN)); }
+  catch (e) { toast(e); ADMIN = null; store('adm', null); loginView(); throw e; }
+  $('#who').textContent = AD.scope.label;
+  $('#logout').classList.remove('hide');
+  if (!['home', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
+  renderAdmin(); lockCheck();
+}
+async function reloadAdmin() { AD = expandLinks(await call('apiAdmin', ADMIN)); renderAdmin(); }
+let MEMDEPT = '전체';
+function renderAdmin() {
+  const pend = AD.pendAtt.length + AD.pendDen.length;
+  const tabs = [['home', '📋', '확인' + (pend ? '(' + pend + ')' : '')]];
+  if (AD.items.length) tabs.push(['den', '💰', '데나리온']);
+  tabs.push(['notice', '📢', '공지'], ['pray', '🙏', '기도'], ['mem', '👥', '회원']);
+  if (TAB === 'den' && !AD.items.length) TAB = 'home';
+  setTabs(tabs);
+  const v = $('#app');
+  if (TAB === 'home') {
+    v.innerHTML =
+      (AD.settle.length ? '<div class="card" style="border-color:var(--accent)"><h3>🎉 출석 ' + AD.crit + '회 채운 새가족</h3><ul class="list">' + AD.settle.map(m => '<li><b>' + esc(m.name) + '</b> <span class="muted">' + esc(m.dept) + ' · 출석 ' + m.att + '회 · 등록 ' + esc(m.reg) + (m.unit ? ' · ' + esc(m.unit) + ' ' + esc(m.rank) : '') + '</span><div class="row" style="margin-top:6px"><button class="btn sm acc" onclick="setStatus(\'' + m.id + '\',\'인계완료\')">담당자에게 넘김</button><button class="btn sm sub" onclick="setStatus(\'' + m.id + '\',\'정착\')">정착으로 표시</button></div></li>').join('') + '</ul></div>' : '') +
+      pendCard('출석 확인 대기', 'att', AD.pendAtt, r => esc(r.name) + ' <span class="tag">' + esc(r.kind) + '</span><span class="muted">' + esc(r.dept) + ' · ' + esc(r.date) + '</span>') +
+      pendCard('데나리온 확인 대기', 'den', AD.pendDen, r => esc(r.name) + ' · ' + esc(r.item) + ' <b>+' + r.pt + '</b> <span class="muted">' + esc(r.date) + '</span>') +
+      AD.links.map((l, i) => '<div class="card"><h3>📱 ' + esc(l.label) + ' · 오늘의 출석 QR</h3>' + (l.token ? '<div id="qrbox' + i + '" style="display:flex;justify-content:center;padding:10px;background:#fff"></div><p class="muted">교회 입구 태블릿이나 휴대폰에 띄워 두세요. 매일 바뀌어서 집에서는 못 찍어요. QR로 들어온 출석은 바로 승인돼요. (예배 전이나 끝난 뒤에 찍기)</p><div class="row"><button class="btn sm" onclick="qrBig(' + i + ')">크게 띄우기</button><button class="btn sm sub" onclick="copyText(spaceLink(AD.links[' + i + '].space))">' + esc(l.label) + ' 회원용 링크 복사</button></div>' : '<p class="muted">QR을 만들지 못했어요.</p>') + '</div>').join('') +
+      '<div class="card"><h3>최근 출석 기록</h3>' + (AD.recentAtt.length ? '<ul class="list">' + AD.recentAtt.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.dept) + '</span> <span class="tag">' + esc(r.kind) + '</span>' + stTag(r.status) + (r.by === 'QR' ? ' <span class="tag">QR</span>' : '') + (r.status === '승인' ? ' <button class="btn sm sub" onclick="decide(\'att\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+    AD.links.forEach((l, i) => { if (l.token) drawQr($('#qrbox' + i), qrLink(l), 180); });
+  }
+  if (TAB === 'den') {
+    const st = AD.members.filter(m => m.dept === '초중고등부' && m.status !== '비활성');
+    const today = kst().date;
+    v.innerHTML = '<div id="stuStats"></div><div class="card"><h3>선생님이 넣기</h3>' +
+      '<label>이름</label><select id="tMem">' + st.map(m => '<option value="' + m.id + '">' + esc(m.name) + (m.role === '교사' ? ' (교사)' : '') + '</option>').join('') + '</select>' +
+      '<label>항목</label><select id="tItem" onchange="$(\'#tPtWrap\').classList.toggle(\'hide\',this.value!==\'T5\')">' + AD.items.map(i => '<option value="' + i.code + '">' + esc(i.name) + ' (' + (i.pt > 0 ? '+' : '') + i.pt + ')' + (i.by === '학생' ? ' · 학생입력' : '') + '</option>').join('') + '</select>' +
+      '<div id="tPtWrap" class="hide"><label>특별행사 점수</label><input id="tPt" type="number" inputmode="numeric"></div>' +
+      '<div class="row"><div><label>날짜</label><input id="tDate" type="date" max="' + today + '" value="' + today + '"></div><div><label>메모</label><input id="tMemo"></div></div>' +
+      '<button class="btn" onclick="adminDen()">넣기</button></div>' +
+      (AD.scope.limited ? '' : '<div class="card"><h3>💸 이번 달 십일조</h3><p class="muted">초중고등부 모두의 잔액에서 10%(소수점 버림)를 한 번에 빼요. 한 달에 한 번만 돼요.' + (AD.lastTithe ? ' 마지막 처리: ' + esc(AD.lastTithe) : '') + '</p><button class="btn acc" onclick="tithe()">십일조 처리하기</button></div>') +
+      boardCard(AD.board, AD.bands, '') +
+      '<div class="card"><h3>최근 기록</h3>' + (AD.recentDen.length ? '<ul class="list">' + AD.recentDen.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> ' + esc(r.item) + ' <b>' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.status === '승인' && r.by !== '자동' ? ' <button class="btn sm sub" onclick="decide(\'den\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+  }
+  if (TAB === 'notice') {
+    v.innerHTML = '<div class="card"><h3>공지·광고 올리기</h3><label>대상</label><select id="nDept">' + AD.scope.targets.map(d => '<option>' + esc(d) + '</option>').join('') + '</select><p class="muted">신우회와 초중고등부 공지는 서로 안 보여요.</p>' +
+      '<label>제목</label><input id="nTitle"><label>내용</label><textarea id="nBody"></textarea>' +
+      '<label>링크 (선택 · 신청서, 포스터, 영상 등)</label><input id="nLink" placeholder="https://">' +
+      '<label style="display:flex;align-items:center;color:var(--ink)"><input type="checkbox" id="nPub" class="chk">로그인 전 첫 화면에도 보이기 (누구나 보는 광고)</label>' +
+      '<button class="btn" onclick="addNotice()">올리기</button></div>' +
+      (AD.scope.limited ? '' : '<div class="card"><h3>💬 카톡방 연결</h3><p class="muted">카톡방 메뉴에서 초대 링크(오픈채팅 링크)를 복사해 넣으면, 해당 부서 사람들 홈 화면에 ‘들어가기’ 버튼이 생겨요.</p>' +
+      (AD.kakao.length ? '<ul class="list">' + AD.kakao.map(k => '<li><span class="tag">' + esc(k.dept) + '</span><b>' + esc(k.name) + '</b> <button class="btn sm sub" onclick="kakaoDel(\'' + k.id + '\')">빼기</button></li>').join('') + '</ul>' : '') +
+      '<div class="row"><div><label>이름</label><input id="kName" placeholder="예: 신우회 단톡방"></div><div><label>보이는 곳</label><select id="kDept">' + AD.scope.targets.map(d => '<option>' + esc(d) + '</option>').join('') + '</select></div></div>' +
+      '<label>링크</label><input id="kLink" placeholder="https://open.kakao.com/..."><button class="btn" onclick="addKakao()">카톡방 추가</button></div>') +
+      '<div class="card"><h3>올린 공지</h3>' + (AD.notices.length ? '<ul class="list">' + AD.notices.map(n => '<li><span class="tag">' + esc(n.dept) + '</span>' + (n.pub ? '<span class="tag acc">첫 화면</span>' : '') + '<b>' + esc(n.title) + '</b> <span class="muted">' + esc(n.date) + '</span>' + (n.show ? '' : ' <span class="tag no">내림</span>') + '<div style="white-space:pre-wrap" class="muted">' + esc(n.body) + '</div>' + (n.link ? '<div class="muted">🔗 ' + esc(n.link) + '</div>' : '') + '<div class="row" style="margin-top:6px"><button class="btn sm sub" onclick="noticeShow(\'' + n.id + '\',' + (n.show ? 'false' : '\'Y\'') + ')">' + (n.show ? '내리기' : '다시 올리기') + '</button><button class="btn sm sub" onclick="shareAd(AD.notices.find(x=>x.id===\'' + n.id + '\'))">카톡용 복사</button></div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
+  }
+  if (TAB === 'pray') {
+    v.innerHTML = '<div class="card"><h3>기도제목 · 고민</h3><p class="muted">‘선생님만’ 표시는 본인이 비공개로 올린 거예요. 따로 나누지 말아 주세요.</p>' + (AD.prays.length ? '<ul class="list">' + AD.prays.map(p => '<li><span class="tag">' + esc(p.dept) + '</span><b>' + esc(p.name) + '</b> <span class="muted">' + esc(p.date) + '</span> ' + (p.pub ? '' : '<span class="tag wait">선생님만</span>') + '<div style="white-space:pre-wrap">' + esc(p.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
+  }
+  if (TAB === 'mem') {
+    const ms = AD.members.filter(m => MEMDEPT === '전체' || m.dept === MEMDEPT);
+    const LIM = AD.scope.limited;
+    v.innerHTML = (LIM ? '<div class="warnbox">🙏 목사님 권한: 모두 보고 승인·공지·상태 변경은 할 수 있어요. 회원 추가·수정과 비밀번호 초기화는 담당 선생님이나 최고 관리자가 해요.</div>' : memForm(EDIT)) + '<div class="seg">' + ['전체'].concat(AD.scope.depts).map(d => '<button class="' + (d === MEMDEPT ? 'on' : '') + '" onclick="MEMDEPT=\'' + d + '\';renderAdmin()">' + d + '</button>').join('') + '</div>' +
+      '<div class="card"><h3>회원 ' + ms.length + '명</h3><ul class="list">' + ms.map(m => '<li><b>' + esc(m.name) + '</b> <span class="tag acc">' + esc(m.status) + '</span>' + (m.pin ? '' : '<span class="tag">첫 로그인 전</span>') +
+        '<div class="muted">' + esc(m.dept) + ' · ' + esc(m.role) + (m.attW === null ? ' · 출석 ' + m.att + '회' : ' · 예배 ' + m.attW + ' · 모임 ' + m.attM + ' (나온 날 ' + m.att + ')') + (m.phone ? ' · ' + esc(m.phone) : '') + '</div>' +
+        (m.dept === '신우회' ? '<div class="muted">' + esc(m.unit || '부대 미입력') + ' ' + esc(m.rank) + (m.outDate ? ' · 전역 ' + esc(m.outDate) + ' (' + dday(m.outDate) + ')' : '') + '</div>' : '') +
+        '<div class="row" style="margin-top:6px"><select onchange="if(this.value)setStatus(\'' + m.id + '\',this.value)"><option value="">상태 바꾸기</option><option>새가족</option><option>정착</option><option>인계완료</option><option>전역</option>' + (LIM ? '' : '<option>비활성</option>') + '</select>' + (LIM ? '' :
+        '<button class="btn sm sub" onclick="editMem(\'' + m.id + '\')">수정</button><button class="btn sm sub" onclick="resetPin(\'' + m.id + '\')">비번 초기화</button>') + '</div></li>').join('') + '</ul></div>';
+  }
+}
+function pendCard(title, kind, list, fmt) {
+  if (!list.length) return '<div class="card"><h3>' + title + '</h3><p class="muted">기다리는 게 없어요 👍</p></div>';
+  return '<div class="card"><h3>' + title + ' (' + list.length + ')</h3>' +
+    '<label style="display:flex;align-items:center;color:var(--ink)"><input type="checkbox" class="chk" onchange="document.querySelectorAll(\'.c_' + kind + '\').forEach(c=>c.checked=this.checked)">모두 선택</label>' +
+    '<ul class="list">' + list.map(r => '<li style="display:flex;align-items:center"><input type="checkbox" class="chk c_' + kind + '" value="' + r.id + '"><div>' + fmt(r) + '<div class="muted" style="font-size:11px">입력 ' + esc(r.at) + '</div></div></li>').join('') + '</ul>' +
+    '<div class="row"><button class="btn ok" onclick="decideSel(\'' + kind + '\',\'승인\')">선택 승인</button><button class="btn no" onclick="decideSel(\'' + kind + '\',\'반려\')">선택 반려</button></div></div>';
+}
+async function decideSel(kind, status) {
+  const ids = [...document.querySelectorAll('.c_' + kind + ':checked')].map(c => c.value);
+  if (!ids.length) return toast('먼저 골라 주세요');
+  await decide(kind, ids, status);
+}
+async function decide(kind, ids, status) {
+  if (status === '반려' && !confirm(ids.length + '건을 반려(취소)할까요?')) return;
+  try { await call('apiDecide', ADMIN, kind, ids, status); toast(status + ' 처리했어요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function showStats(id) {
+  try {
+    const r = await call('apiAdminStats', ADMIN, id);
+    $('#stuStats').innerHTML = statsCard('📈 ' + esc(r.name) + ' · 잔액 ' + r.balance, r.stats) +
+      '<div class="card"><h3>' + esc(r.name) + ' 최근 기록</h3>' + histList(r.history) + '<button class="btn sub" onclick="$(\'#stuStats\').innerHTML=\'\'">닫기</button></div>';
+    window.scrollTo(0, 0);
+  } catch (e) { toast(e); }
+}
+async function adminDen() {
+  try { await call('apiAdminDen', ADMIN, $('#tMem').value, $('#tItem').value, $('#tDate').value, $('#tPt') ? $('#tPt').value : '', $('#tMemo').value); toast('넣었어요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function tithe() {
+  if (!confirm('이번 달 십일조(잔액의 10%)를 모두에게서 뺄까요?')) return;
+  try { const r = await call('apiTithe', ADMIN); toast(r.length ? '처리 완료: ' + r.join(', ') : '뺄 잔액이 없어요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function addNotice() {
+  try { await call('apiNotice', ADMIN, $('#nDept').value, $('#nTitle').value, $('#nBody').value, $('#nLink').value, $('#nPub').checked); toast('올렸어요. ‘카톡용 복사’로 단톡방에도 알려 주세요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function addKakao() {
+  try { await call('apiKakao', ADMIN, $('#kName').value, $('#kDept').value, $('#kLink').value); toast('카톡방을 연결했어요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function kakaoDel(id) { if (!confirm('이 카톡방 연결을 뺄까요?')) return; try { await call('apiKakaoDel', ADMIN, id); reloadAdmin(); } catch (e) { toast(e); } }
+function expandLinks(ad) {
+  ad.links = ad.links.flatMap(l => l.space === 'sinwoo'
+    ? [Object.assign({}, l, { kind: '예배', label: l.label + ' 예배' }), Object.assign({}, l, { kind: '모임', label: l.label + ' 모임' })]
+    : [l]);
+  return ad;
+}
+function drawQr(el, text, size) { el.innerHTML = ''; try { new QRCode(el, { text: text, width: size, height: size, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { el.innerHTML = '<p class="muted">QR을 그리지 못했어요. ‘링크 복사’로 QR 생성 사이트에 넣어 주세요.</p>'; } }
+function qrBig(i) { const l = AD.links[i]; $('#qrbigDate').textContent = l.label + ' · ' + kst().date; drawQr($('#qrbigCode'), qrLink(l), Math.min(window.innerWidth - 60, 360)); $('#qrbig').classList.add('on'); }
+let EDIT = null;
+function editMem(id) { EDIT = AD.members.find(m => m.id === id) || null; renderAdmin(); window.scrollTo(0, 0); }
+function memForm(m) {
+  const f = m || { dept: MEMDEPT === '전체' ? AD.scope.depts[AD.scope.depts.length - 1] : MEMDEPT, role: '학생' };
+  const sel = (id, list, v) => '<select id="' + id + '">' + list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>';
+  return '<div class="card"><h3>' + (m ? '✏️ ' + esc(m.name) + ' 정보 고치기' : '➕ 학생·선생님 추가') + '</h3>' +
+    '<div class="row"><div><label>이름</label><input id="eName" value="' + esc(f.name || '') + '"></div><div><label>부서</label>' + sel('eDept', AD.scope.depts, f.dept) + '</div><div><label>역할</label>' + sel('eRole', ['학생', '교사', '신우'], f.role) + '</div></div>' +
+    '<label>연락처 (나중에 넣어도 돼요)</label><input id="ePhone" value="' + esc(f.phone || '') + '">' +
+    '<div class="row"><div><label>부대 (신우회)</label><input id="eUnit" value="' + esc(f.unit || '') + '"></div><div><label>계급</label><input id="eRank" value="' + esc(f.rank || '') + '"></div></div>' +
+    '<div class="row"><div><label>입대일</label><input id="eIn" type="date" value="' + esc(f.inDate || '') + '"></div><div><label>전역일</label><input id="eOut" type="date" value="' + esc(f.outDate || '') + '"></div></div>' +
+    '<label>메모 (선생님만 봐요)</label><input id="eMemo" value="' + esc(f.memo || '') + '">' +
+    '<button class="btn" onclick="saveMem()">' + (m ? '저장' : '추가하기') + '</button>' + (m ? '<button class="btn sub" onclick="EDIT=null;renderAdmin()">취소</button>' : '<p class="muted">추가한 사람은 처음 로그인할 때 자기 비밀번호 4자리를 정해요.</p>') + '</div>';
+}
+async function saveMem() {
+  const f = { id: EDIT ? EDIT.id : '', name: $('#eName').value, dept: $('#eDept').value, role: $('#eRole').value, phone: $('#ePhone').value.trim(),
+    unit: $('#eUnit').value.trim(), rank: $('#eRank').value.trim(), inDate: $('#eIn').value, outDate: $('#eOut').value, memo: $('#eMemo').value.trim() };
+  try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; BOOT = await call('apiBoot', SPACE); reloadAdmin(); } catch (e) { toast(e); }
+}
+async function noticeShow(id, show) { try { await call('apiNoticeShow', ADMIN, id, show); reloadAdmin(); } catch (e) { toast(e); } }
+async function setStatus(id, st) { try { await call('apiMemberStatus', ADMIN, id, st); toast('‘' + st + '’(으)로 바꿨어요'); reloadAdmin(); } catch (e) { toast(e); } }
+async function resetPin(id) {
+  if (!confirm('비밀번호를 초기화할까요? 다음 로그인 때 새로 정하게 돼요.')) return;
+  try { await call('apiResetPin', ADMIN, id); toast('초기화했어요'); reloadAdmin(); } catch (e) { toast(e); }
+}
+
+init();
+</script>
+</body>
+</html>

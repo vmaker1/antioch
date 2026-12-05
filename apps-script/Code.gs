@@ -1,0 +1,654 @@
+/**
+ * 안디옥 모임방 — 신우회 · 초중고등부 출석 / 공지 / 기도제목 / 데나리온 은행
+ * 구글시트 + Apps Script 웹앱
+ *
+ * 설치: 빈 구글시트 → 확장 프로그램 → Apps Script → 이 파일(Code.gs)만 붙여넣기
+ *       → 함수 목록에서 setup 실행(권한 허용) → 배포 → 새 배포 → 웹 앱
+ *       (실행: 나 / 액세스 권한: 모든 사용자) → 나온 주소를 index.html 맨 위 API_URL에 넣기
+ *       → index.html을 GitHub Pages에 올리고 그 주소를 공유 (?s=school / ?s=sinwoo)
+ */
+
+const TZ = 'Asia/Seoul';
+const S = {
+  SET: '설정', TIME: '예배시간', MEM: '회원', ATT: '출석',
+  ITEM: '데나리온항목', DEN: '데나리온', NOTICE: '공지', PRAY: '기도제목', KAKAO: '카톡방'
+};
+const HEADERS = {
+  '설정': ['항목', '값', '설명'],
+  '예배시간': ['요일', '시작', '끝', '이름', '대상'],
+  '회원': ['ID', '이름', '부서', '역할', '연락처', 'PIN', '부대', '계급', '입대일', '전역일', '등록일', '상태', '메모'],
+  '출석': ['ID', '날짜', '회원ID', '이름', '부서', '상태', '입력시각', '처리', '종류'],
+  '데나리온항목': ['코드', '항목', '점수', '입력', '하루최대', '주최대', '가능요일', '이후시각', '사용'],
+  '데나리온': ['ID', '날짜', '회원ID', '이름', '코드', '항목', '점수', '상태', '입력자', '입력시각', '메모'],
+  '공지': ['ID', '날짜', '부서', '제목', '내용', '게시', '링크'],
+  '카톡방': ['ID', '이름', '부서', '링크'],
+  '기도제목': ['ID', '날짜', '회원ID', '이름', '부서', '내용', '공개']
+};
+const ALL_DEPTS = ['신우회', '초중고등부'];
+// 공간: 회원 화면은 공간별 링크(?s=school / ?s=sinwoo)로 완전히 나뉜다
+const SPACES = {
+  school: { label: '초중고등부', title: '안디옥 초중고등부', depts: ['초중고등부'] },
+  sinwoo: { label: '신우회', title: '안디옥 신우회', depts: ['신우회'] }
+};
+function spaceOf_(dept) { return SPACES.sinwoo.depts.indexOf(dept) >= 0 ? 'sinwoo' : 'school'; }
+function labelOf_(dept) { return SPACES[spaceOf_(dept)].label; }
+const ATT_KINDS = ['예배', '모임'];   // 신우회 출석 종류
+const ATT_CODE = 'W1';          // 초중고등부는 '학생예배 출석' 승인 건을 출석으로 셈
+const DEN_DEPT = '초중고등부';
+
+/* ───────── 1. 처음 한 번 실행 ───────── */
+function setup() {
+  const ss = SpreadsheetApp.getActive();
+  Object.keys(HEADERS).forEach(function (name) {
+    let sh = ss.getSheetByName(name);
+    if (!sh) sh = ss.insertSheet(name);
+    if (sh.getLastRow() === 0) {
+      sh.getRange('A:Z').setNumberFormat('@');
+      sh.getRange(1, 1, 1, HEADERS[name].length).setValues([HEADERS[name]])
+        .setFontWeight('bold').setBackground('#e8eef7');
+      sh.setFrozenRows(1);
+    }
+  });
+  seed_(S.SET, [
+    ['최고관리자비밀번호', pw_(), '신우회·초중고등부를 모두 보는 최고 관리자 (본인만 알고 있기)'],
+    ['목사님비밀번호', pw_(), '목사님용 — 신우회·초중고등부 모두 보기·승인·공지 가능 / 회원정보 수정·비번 초기화·십일조·카톡방은 불가. 목사님이 바뀌면 이 값만 바꾸기'],
+    ['목사님이름', '', '관리자 화면 위에 표시 (예: 홍길동 목사님)'],
+    ['초중고등부관리자비밀번호', pw_(), '초중고등부 선생님용 — 초중고등부만 보임'],
+    ['신우회관리자비밀번호', pw_(), '신우회 담당자용 — 신우회만 보임'],
+    ['정착기준', '3', '누적 출석 몇 회부터 정착 대상으로 표시할지'],
+    ['십일조비율', '0.1', '데나리온 월 십일조 비율 (소수점 아래 버림)'],
+    ['목표구간', '40-60,100-120,160-180', '데나리온 판에 색으로 표시할 구간'],
+    ['QR비밀값', Utilities.getUuid(), 'QR 출석 코드를 만드는 값 (바꾸면 그날 QR도 바뀜)'],
+    ['경고문구', '지금은 예배 시간이에요 📵 휴대폰은 가방에 넣고 하나님께 집중해요. 예배가 끝나면 다시 열 수 있어요.', '예배 시간에 화면을 덮는 문구']
+  ]);
+  seed_(S.TIME, [
+    ['일', '10:00', '10:40', '초중고등부 예배', '초중고등부'],
+    ['일', '11:00', '12:00', '대예배', '전체'],
+    ['일', '13:00', '13:30', '오후 예배', '전체']
+  ]);
+  // 코드, 항목, 점수, 입력(학생/교사), 하루최대, 주최대, 가능요일, 이후시각, 사용
+  seed_(S.ITEM, [
+    ['W1', '학생예배 출석', '8', '학생', '1', '1', '일', '10:40', 'Y'],
+    ['W2', '주일 대예배', '3', '학생', '1', '1', '일', '12:00', 'Y'],
+    ['W3', '오후 예배', '3', '학생', '1', '1', '일', '13:30', 'Y'],
+    ['B1', '헌금 준비', '1', '학생', '1', '1', '일', '', 'Y'],
+    ['L1', '성경 1장 읽기·큐티 묵상', '3', '학생', '1', '5', '', '', 'Y'],
+    ['L2', '한 주 미션 완료', '5', '교사', '1', '1', '', '', 'Y'],
+    ['T1', '앞자리(1~2째 줄) 모범', '2', '교사', '1', '1', '일', '', 'Y'],
+    ['T2', '예배 준비(찬양팀·방송팀)', '3', '교사', '1', '1', '', '', 'Y'],
+    ['T3', '대표기도', '5', '교사', '1', '1', '', '', 'Y'],
+    ['T4', '예배 중 졸음 (주의 후)', '-2', '교사', '', '', '', '', 'Y'],
+    ['T5', '특별행사 참여', '0', '교사', '', '', '', '', 'Y']
+  ]);
+  const today = today_();
+  const base = [['이찬', '학생'], ['최마리', '학생'], ['홍이레', '학생'], ['최찬목', '학생'], ['홍이든', '학생'],
+                ['이명지', '교사'], ['구자윤', '교사'], ['최희주', '교사']];
+  seed_(S.MEM, base.map(function (b, i) {
+    return ['M' + (1001 + i), b[0], '초중고등부', b[1], '', '', '', '', '', '', today, '정착', ''];
+  }));
+  const def = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
+  SpreadsheetApp.flush();
+}
+
+function pw_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 8); }   // 처음 비밀번호는 무작위 — '설정' 시트에서 확인·변경
+function seed_(name, data) {
+  const sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (sh.getLastRow() > 1 || !data.length) return;
+  sh.getRange(2, 1, data.length, data[0].length).setValues(data);
+}
+
+/* ───────── 2. API 창구 ─────────
+ * 화면(index.html)은 GitHub Pages에 올리고, 여기는 데이터만 주고받는다.
+ * 그래서 Apps Script 위쪽 안내 배너가 나오지 않는다.
+ */
+const API = {
+  apiBoot: apiBoot, apiRegister: apiRegister, apiLogin: apiLogin, apiMy: apiMy, apiCheckIn: apiCheckIn,
+  apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
+  apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
+  apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
+  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember
+};
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const fn = API[req.fn];
+    if (!fn) throw new Error('알 수 없는 요청이에요.');
+    out = { ok: true, data: fn.apply(null, req.args || []) };
+  } catch (err) {
+    out = { ok: false, error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, msg: '안디옥 모임방 API가 켜져 있어요.' })).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* ───────── 공통 도우미 ───────── */
+function sh_(n) {
+  const s = SpreadsheetApp.getActive().getSheetByName(n);
+  if (!s) throw new Error('먼저 setup 함수를 실행해 주세요 (' + n + ' 시트 없음)');
+  return s;
+}
+function str_(v) {
+  if (v instanceof Date) {
+    if (v.getFullYear() < 1900) return Utilities.formatDate(v, TZ, 'HH:mm');
+    return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  }
+  return v === null || v === undefined ? '' : String(v).trim();
+}
+function rows_(n) {
+  const v = sh_(n).getDataRange().getValues();
+  const h = v.shift();
+  const out = [];
+  v.forEach(function (r) {
+    const o = {};
+    let any = false;
+    h.forEach(function (k, j) { o[k] = str_(r[j]); if (o[k] !== '') any = true; });
+    if (any) out.push(o);
+  });
+  return out;
+}
+function append_(n, o) {
+  sh_(n).appendRow(HEADERS[n].map(function (k) { return o[k] === undefined ? '' : String(o[k]); }));
+}
+function patch_(n, id, p) {
+  const s = sh_(n), h = HEADERS[n], last = s.getLastRow();
+  if (last < 2) throw new Error('항목을 찾을 수 없어요');
+  const ids = s.getRange(2, 1, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]) === String(id)) {
+      Object.keys(p).forEach(function (k) {
+        const c = h.indexOf(k);
+        if (c >= 0) s.getRange(i + 2, c + 1).setValue(String(p[k]));
+      });
+      return;
+    }
+  }
+  throw new Error('항목을 찾을 수 없어요');
+}
+function uid_(p) { return p + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 900 + 100); }
+function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function hm_() { return Utilities.formatDate(new Date(), TZ, 'HH:mm'); }
+function pad_(t) {
+  if (!t) return '';
+  const a = String(t).split(':');
+  return ('0' + a[0]).slice(-2) + ':' + ('0' + (a[1] || '0')).slice(-2);
+}
+function ymd_(d) { const a = d.split('-').map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2])); }
+function dow_(d) { return '일월화수목금토'[ymd_(d).getUTCDay()]; }
+function addDays_(d, n) { const t = ymd_(d); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function weekStart_(d) { return addDays_(d, -ymd_(d).getUTCDay()); }   // 주일 시작
+function settings_() {
+  const o = {};
+  try { rows_(S.SET).forEach(function (r) { o[r['항목']] = r['값']; }); } catch (e) {}
+  return o;
+}
+function timesFor_(space) {
+  const lab = SPACES[space].label;
+  return rows_(S.TIME).filter(function (r) { return !r['대상'] || r['대상'] === '전체' || r['대상'] === lab; });
+}
+function worshipNow_(dept) {
+  const d = dow_(today_()), t = hm_();
+  const w = timesFor_(spaceOf_(dept)).find(function (r) { return r['요일'] === d && t >= pad_(r['시작']) && t < pad_(r['끝']); });
+  return w ? w['이름'] : '';
+}
+function noWorship_(dept) {
+  const w = worshipNow_(dept);
+  if (w) throw new Error('지금은 ' + w + ' 시간이에요 📵 예배가 끝난 뒤에 체크해 주세요.');
+}
+function locked_(fn) {
+  const l = LockService.getScriptLock();
+  l.waitLock(20000);
+  try { return fn(); } finally { l.releaseLock(); }
+}
+function me_(id, pin) {
+  const m = rows_(S.MEM).find(function (r) { return r.ID === String(id); });
+  if (!m) throw new Error('회원 정보를 찾을 수 없어요. 다시 로그인해 주세요.');
+  if (!m.PIN || m.PIN !== String(pin)) throw new Error('비밀번호가 맞지 않아요.');
+  if (m['상태'] === '비활성') throw new Error('사용이 중지된 계정이에요. 선생님께 말씀해 주세요.');
+  return m;
+}
+// 관리자 권한: 최고 관리자는 전부, 초중고등부/신우회 관리자는 자기 공간만
+function admin_(pw) {
+  const st = settings_(), p = String(pw || '');
+  if (p && (p === st['최고관리자비밀번호'] || p === st['관리자비밀번호']))
+    return { super: true, limited: false, label: '최고 관리자', spaces: ['school', 'sinwoo'], depts: ALL_DEPTS.slice() };
+  if (p && p === st['목사님비밀번호'])
+    return { super: false, limited: true, label: st['목사님이름'] || '목사님', spaces: ['school', 'sinwoo'], depts: ALL_DEPTS.slice() };
+  if (p && p === st['초중고등부관리자비밀번호']) return { super: false, limited: false, label: '초중고등부 관리자', spaces: ['school'], depts: SPACES.school.depts.slice() };
+  if (p && p === st['신우회관리자비밀번호']) return { super: false, limited: false, label: '신우회 관리자', spaces: ['sinwoo'], depts: SPACES.sinwoo.depts.slice() };
+  throw new Error('관리자 비밀번호가 맞지 않아요.');
+}
+// 공지·카톡방 대상: 부서 이름 또는 공간 이름
+function targets_(sc) {
+  const out = [];
+  sc.spaces.forEach(function (k) { const sp = SPACES[k]; if (out.indexOf(sp.label) < 0) out.push(sp.label); sp.depts.forEach(function (d) { if (out.indexOf(d) < 0) out.push(d); }); });
+  return out;
+}
+function full_(sc) { if (sc.limited) throw new Error('목사님 권한으로는 할 수 없는 일이에요. 담당 선생님이나 최고 관리자에게 부탁해 주세요.'); return sc; }
+function inScope_(sc, deptOrTarget) { return targets_(sc).indexOf(deptOrTarget) >= 0; }
+function seesTarget_(dept, target) { return target === dept || target === labelOf_(dept); }
+function memberIn_(sc, id) {
+  const m = rows_(S.MEM).find(function (r) { return r.ID === String(id); });
+  if (!m) throw new Error('회원을 찾을 수 없어요.');
+  if (sc.depts.indexOf(m['부서']) < 0) throw new Error('이 관리자 권한으로는 볼 수 없는 회원이에요.');
+  return m;
+}
+function bal_(dens) {
+  return dens.reduce(function (s, r) { return s + (r['상태'] === '승인' ? Number(r['점수']) || 0 : 0); }, 0);
+}
+function attCount_(m, att, den) {
+  if (m['부서'] === DEN_DEPT) {
+    return den.filter(function (r) { return r['회원ID'] === m.ID && r['코드'] === ATT_CODE && r['상태'] === '승인'; }).length;
+  }
+  const days = {};
+  att.forEach(function (r) { if (r['회원ID'] === m.ID && r['상태'] === '승인') days[r['날짜']] = true; });
+  return Object.keys(days).length;   // 예배·모임 중 하루라도 나온 날 수
+}
+function attKind_(att, id, kind) {
+  return att.filter(function (r) { return r['회원ID'] === id && r['상태'] === '승인' && (r['종류'] || '예배') === kind; }).length;
+}
+function board_(mem, den) {
+  return mem.filter(function (m) { return m['부서'] === DEN_DEPT && m['상태'] !== '비활성'; })
+    .map(function (m) {
+      return { id: m.ID, name: m['이름'], role: m['역할'], bal: bal_(den.filter(function (r) { return r['회원ID'] === m.ID; })) };
+    });
+}
+// 주별 점수(최근 8주) + 분류별 합계 — 승인된 것만
+function cat_(code) {
+  if (code === 'TITHE') return '십일조';
+  if (/^W/.test(code)) return '예배 참석';
+  if (/^L/.test(code)) return '삶의 예배';
+  if (code === 'T2' || code === 'T6') return '예배 준비';
+  if (code === 'T5') return '특별행사';
+  return '예배 태도';
+}
+function stats_(dens) {
+  const ok = dens.filter(function (r) { return r['상태'] === '승인'; });
+  const thisWeek = weekStart_(today_()), weeks = [];
+  for (let i = 7; i >= 0; i--) {
+    const ws = addDays_(thisWeek, -7 * i), we = addDays_(ws, 6);
+    weeks.push({ start: ws, sum: ok.filter(function (r) { return r['코드'] !== 'TITHE' && r['날짜'] >= ws && r['날짜'] <= we; })
+      .reduce(function (a, r) { return a + (Number(r['점수']) || 0); }, 0) });
+  }
+  const cats = {};
+  ok.forEach(function (r) { const c = cat_(r['코드']); cats[c] = (cats[c] || 0) + (Number(r['점수']) || 0); });
+  return { weeks: weeks, cats: cats };
+}
+function apiAdminStats(pw, id) {
+  const m = memberIn_(admin_(pw), id);
+  const den = rows_(S.DEN).filter(function (r) { return r['회원ID'] === m.ID; });
+  return { name: m['이름'], balance: bal_(den), stats: stats_(den),
+    history: den.slice(-30).reverse().map(function (r) { return { date: r['날짜'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'] }; }) };
+}
+function checkDen_(m, it, date, dens, byTeacher, skipAfter) {
+  const t = today_();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('날짜를 확인해 주세요.');
+  if (date > t) throw new Error('앞으로 올 날짜는 체크할 수 없어요.');
+  if (!byTeacher && date < addDays_(t, -6)) throw new Error('최근 7일 안의 기록만 직접 체크할 수 있어요. 더 지난 건 선생님께 말씀해 주세요.');
+  if (it['가능요일'] && dow_(date) !== it['가능요일']) throw new Error(it['항목'] + '은(는) ' + it['가능요일'] + '요일에만 체크할 수 있어요.');
+  if (!byTeacher && !skipAfter && it['이후시각'] && date === t && hm_() < pad_(it['이후시각'])) throw new Error(it['항목'] + '은(는) ' + pad_(it['이후시각']) + ' 이후에 체크할 수 있어요.');
+  const mine = dens.filter(function (r) { return r['회원ID'] === m.ID && r['코드'] === it['코드'] && r['상태'] !== '반려'; });
+  const dmax = Number(it['하루최대'] || 0), wmax = Number(it['주최대'] || 0);
+  if (dmax && mine.filter(function (r) { return r['날짜'] === date; }).length >= dmax) throw new Error('그날 ' + it['항목'] + '은(는) 이미 체크했어요.');
+  if (wmax) {
+    const ws = weekStart_(date), we = addDays_(ws, 6);
+    if (mine.filter(function (r) { return r['날짜'] >= ws && r['날짜'] <= we; }).length >= wmax) throw new Error(it['항목'] + '은(는) 한 주에 ' + wmax + '번까지예요.');
+  }
+}
+
+/* ───────── 3. 회원용 API ───────── */
+// space: 'school'(초중고등부 링크) 또는 'sinwoo'(신우회 링크). 그 공간의 사람·공지만 보낸다.
+function apiBoot(space) {
+  const st = settings_(), k = SPACES[space] ? space : 'school', sp = SPACES[k];
+  return {
+    space: k,
+    title: sp.title,
+    depts: sp.depts,
+    warn: st['경고문구'] || '',
+    times: timesFor_(k).map(function (r) { return { d: r['요일'], s: pad_(r['시작']), e: pad_(r['끝']), n: r['이름'] }; }),
+    ads: rows_(S.NOTICE).filter(function (n) { return n['게시'] === 'P' && (n['부서'] === sp.label || sp.depts.indexOf(n['부서']) >= 0); })
+      .reverse().slice(0, 5).map(function (n) { return { date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'] }; }),
+    members: rows_(S.MEM).filter(function (m) { return m['상태'] !== '비활성' && sp.depts.indexOf(m['부서']) >= 0; })
+      .map(function (m) { return { id: m.ID, name: m['이름'], dept: m['부서'], hasPin: !!m.PIN }; })
+  };
+}
+
+function apiRegister(f) {
+  return locked_(function () {
+    const name = String(f.name || '').trim();
+    if (!name) throw new Error('이름을 적어 주세요.');
+    if (ALL_DEPTS.indexOf(f.dept) < 0) throw new Error('부서를 골라 주세요.');
+    if (!/^\d{4}$/.test(f.pin || '')) throw new Error('비밀번호는 숫자 4자리로 정해 주세요.');
+    if (rows_(S.MEM).some(function (m) { return m['이름'] === name && m['부서'] === f.dept; }))
+      throw new Error('같은 부서에 같은 이름이 이미 있어요. 목록에서 골라 로그인하거나 선생님께 말씀해 주세요.');
+    const id = uid_('M');
+    append_(S.MEM, {
+      ID: id, '이름': name, '부서': f.dept, '역할': f.dept === '신우회' ? '신우' : '학생',
+      '연락처': f.phone || '', PIN: f.pin, '부대': f.unit || '', '계급': f.rank || '',
+      '입대일': f.inDate || '', '전역일': f.outDate || '', '등록일': today_(), '상태': '새가족'
+    });
+    return { id: id };
+  });
+}
+
+function apiLogin(id, pin) {
+  return locked_(function () {
+    const m = rows_(S.MEM).find(function (r) { return r.ID === String(id); });
+    if (!m) throw new Error('회원 정보를 찾을 수 없어요.');
+    if (!m.PIN) {
+      if (!/^\d{4}$/.test(pin || '')) throw new Error('처음 들어왔어요. 앞으로 쓸 숫자 4자리를 정해서 입력해 주세요.');
+      patch_(S.MEM, m.ID, { PIN: pin });
+      return { first: true };
+    }
+    if (m.PIN !== String(pin)) throw new Error('비밀번호가 맞지 않아요.');
+    return { first: false };
+  });
+}
+
+function apiMy(id, pin) {
+  const m = me_(id, pin), st = settings_(), dept = m['부서'];
+  const att = rows_(S.ATT).filter(function (r) { return r['회원ID'] === m.ID; });
+  const den = rows_(S.DEN).filter(function (r) { return r['회원ID'] === m.ID; });
+  const out = {
+    profile: { id: m.ID, name: m['이름'], dept: dept, role: m['역할'], unit: m['부대'], rank: m['계급'],
+               inDate: m['입대일'], outDate: m['전역일'], status: m['상태'], space: spaceOf_(dept) },
+    attCount: attCount_(m, att, den),
+    crit: Number(st['정착기준'] || 3),
+    attendance: (dept === DEN_DEPT
+      ? den.filter(function (r) { return r['코드'] === ATT_CODE; })
+      : att).slice(-30).reverse().map(function (r) { return { date: r['날짜'], status: r['상태'], kind: r['종류'] || (r['코드'] ? '' : '예배') }; }),
+    attKinds: dept === DEN_DEPT ? null : { '예배': attKind_(att, m.ID, '예배'), '모임': attKind_(att, m.ID, '모임') },
+    notices: rows_(S.NOTICE).filter(function (n) { return n['게시'] !== 'N' && seesTarget_(dept, n['부서']); })
+      .reverse().slice(0, 30).map(function (n) { return { date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'] }; }),
+    kakao: rows_(S.KAKAO).filter(function (k) { return k['링크'] && seesTarget_(dept, k['부서']); })
+      .map(function (k) { return { name: k['이름'], link: k['링크'] }; }),
+    prays: rows_(S.PRAY).filter(function (p) { return p['부서'] === dept && (p['회원ID'] === m.ID || p['공개'] === 'Y'); })
+      .reverse().slice(0, 50).map(function (p) { return { date: p['날짜'], name: p['이름'], text: p['내용'], mine: p['회원ID'] === m.ID, pub: p['공개'] === 'Y' }; }),
+    worship: worshipNow_(dept),
+    today: today_()
+  };
+  if (dept === DEN_DEPT) {
+    const all = rows_(S.DEN);
+    out.den = {
+      balance: bal_(den),
+      pending: den.filter(function (r) { return r['상태'] === '대기'; }).length,
+      history: den.slice(-50).reverse().map(function (r) { return { date: r['날짜'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'] }; }),
+      items: rows_(S.ITEM).filter(function (i) { return i['사용'] !== 'N' && i['입력'] === '학생'; })
+        .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), day: i['가능요일'], after: pad_(i['이후시각']), wmax: i['주최대'] }; }),
+      board: board_(rows_(S.MEM), all).map(function (b) { return { name: b.name, role: b.role, bal: b.bal }; }),
+      bands: st['목표구간'] || '',
+      stats: stats_(den)
+    };
+  }
+  return out;
+}
+
+function apiCheckIn(id, pin, date, kind) {
+  return locked_(function () {
+    const m = me_(id, pin);
+    if (m['부서'] === DEN_DEPT) throw new Error('초중고등부는 데나리온 탭에서 ‘학생예배 출석’을 체크해 주세요.');
+    noWorship_(m['부서']);
+    const t = today_();
+    date = date || t;
+    if (date > t || date < addDays_(t, -6)) throw new Error('오늘부터 7일 전까지만 체크할 수 있어요.');
+    kind = ATT_KINDS.indexOf(kind) >= 0 ? kind : '예배';
+    if (rows_(S.ATT).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === date && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; }))
+      throw new Error('이 날짜 ' + kind + ' 출석은 이미 체크했어요.');
+    append_(S.ATT, { ID: uid_('A'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '상태': '대기', '입력시각': now_(), '종류': kind });
+    return true;
+  });
+}
+
+function apiDen(id, pin, code, date) {
+  return locked_(function () {
+    const m = me_(id, pin);
+    if (m['부서'] !== DEN_DEPT) throw new Error('데나리온은 초중고등부만 쓸 수 있어요.');
+    noWorship_(m['부서']);
+    const it = rows_(S.ITEM).find(function (i) { return i['코드'] === code && i['사용'] !== 'N'; });
+    if (!it) throw new Error('없는 항목이에요.');
+    if (it['입력'] !== '학생') throw new Error('이 항목은 선생님이 확인해서 넣어 줘요.');
+    date = date || today_();
+    checkDen_(m, it, date, rows_(S.DEN), false);
+    append_(S.DEN, { ID: uid_('D'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
+      '점수': it['점수'], '상태': '대기', '입력자': '본인', '입력시각': now_() });
+    return true;
+  });
+}
+
+function apiPray(id, pin, text, pub) {
+  return locked_(function () {
+    const m = me_(id, pin);
+    text = String(text || '').trim();
+    if (!text) throw new Error('기도제목을 적어 주세요.');
+    if (text.length > 500) throw new Error('500자 안으로 적어 주세요.');
+    append_(S.PRAY, { ID: uid_('P'), '날짜': today_(), '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '내용': text, '공개': pub ? 'Y' : 'N' });
+    return true;
+  });
+}
+
+function apiProfile(id, pin, f) {
+  return locked_(function () {
+    const m = me_(id, pin);
+    const p = { '연락처': f.phone || '' };
+    if (m['부서'] === '신우회') { p['부대'] = f.unit || ''; p['계급'] = f.rank || ''; p['입대일'] = f.inDate || ''; p['전역일'] = f.outDate || ''; }
+    if (f.newPin) {
+      if (!/^\d{4}$/.test(f.newPin)) throw new Error('새 비밀번호는 숫자 4자리예요.');
+      p.PIN = f.newPin;
+    }
+    patch_(S.MEM, m.ID, p);
+    return true;
+  });
+}
+
+/* ───────── 4. 선생님·관리자 API (권한 범위 안의 것만) ───────── */
+function apiAdmin(pw) {
+  const sc = admin_(pw);
+  const inD = function (d) { return sc.depts.indexOf(d) >= 0; };
+  const st = settings_();
+  const mem = rows_(S.MEM).filter(function (m) { return inD(m['부서']); });
+  const ids = {}; mem.forEach(function (m) { ids[m.ID] = true; });
+  const att = rows_(S.ATT).filter(function (r) { return ids[r['회원ID']]; });
+  const den = rows_(S.DEN).filter(function (r) { return ids[r['회원ID']]; });
+  const crit = Number(st['정착기준'] || 3);
+  const members = mem.map(function (m) {
+    return { id: m.ID, name: m['이름'], dept: m['부서'], role: m['역할'], status: m['상태'], phone: m['연락처'],
+      unit: m['부대'], rank: m['계급'], inDate: m['입대일'], outDate: m['전역일'], reg: m['등록일'],
+      memo: m['메모'], att: attCount_(m, att, den), pin: !!m.PIN,
+      attW: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '예배'), attM: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '모임') };
+  });
+  const tithe = den.filter(function (r) { return r['코드'] === 'TITHE'; }).map(function (r) { return r['날짜'].slice(0, 7); });
+  const tg = targets_(sc), today = today_();
+  return {
+    scope: { super: sc.super, limited: !!sc.limited, label: sc.label, depts: sc.depts, targets: tg },
+    crit: crit,
+    today: today,
+    pendAtt: att.filter(function (r) { return r['상태'] === '대기'; })
+      .map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], dept: r['부서'], kind: r['종류'] || '예배', at: r['입력시각'] }; }),
+    pendDen: den.filter(function (r) { return r['상태'] === '대기'; })
+      .map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), at: r['입력시각'] }; }),
+    members: members,
+    settle: members.filter(function (m) { return m.status === '새가족' && m.att >= crit; }),
+    items: inD(DEN_DEPT) ? rows_(S.ITEM).filter(function (i) { return i['사용'] !== 'N'; })
+      .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), by: i['입력'] }; }) : [],
+    board: inD(DEN_DEPT) ? board_(mem, den) : [],
+    bands: st['목표구간'] || '',
+    lastTithe: tithe.length ? tithe.sort().pop() : '',
+    recentDen: den.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'] }; }),
+    recentAtt: att.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], dept: r['부서'], kind: r['종류'] || '예배', status: r['상태'], by: r['처리'] }; }),
+    notices: rows_(S.NOTICE).filter(function (n) { return tg.indexOf(n['부서']) >= 0; }).reverse().slice(0, 40)
+      .map(function (n) { return { id: n.ID, date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'], show: n['게시'] !== 'N', pub: n['게시'] === 'P' }; }),
+    kakao: rows_(S.KAKAO).filter(function (k) { return k['링크'] && tg.indexOf(k['부서']) >= 0; })
+      .map(function (k) { return { id: k.ID, name: k['이름'], dept: k['부서'], link: k['링크'] }; }),
+    links: sc.spaces.map(function (k) { return { space: k, label: SPACES[k].label, token: token_(today, k) }; }),
+    prays: rows_(S.PRAY).filter(function (p) { return inD(p['부서']); }).reverse().slice(0, 100)
+      .map(function (p) { return { date: p['날짜'], name: p['이름'], dept: p['부서'], text: p['내용'], pub: p['공개'] === 'Y' }; })
+  };
+}
+
+function apiDecide(pw, kind, ids, status) {
+  const sc = admin_(pw);
+  if (['승인', '반려'].indexOf(status) < 0) throw new Error('처리 상태가 이상해요.');
+  return locked_(function () {
+    const n = kind === 'att' ? S.ATT : S.DEN;
+    const all = rows_(n), mem = rows_(S.MEM);
+    (ids || []).forEach(function (id) {
+      const r = all.find(function (x) { return x.ID === String(id); });
+      const m = r && mem.find(function (x) { return x.ID === r['회원ID']; });
+      if (!m || sc.depts.indexOf(m['부서']) < 0) throw new Error('이 관리자 권한으로는 처리할 수 없는 기록이 있어요.');
+      const p = { '상태': status };
+      if (kind === 'att') p['처리'] = now_();
+      patch_(n, id, p);
+    });
+    return true;
+  });
+}
+
+function apiAdminDen(pw, memberId, code, date, points, memo) {
+  const sc = admin_(pw);
+  return locked_(function () {
+    const m = memberIn_(sc, memberId);
+    if (m['부서'] !== DEN_DEPT) throw new Error('초중고등부 회원을 골라 주세요.');
+    const it = rows_(S.ITEM).find(function (i) { return i['코드'] === code; });
+    if (!it) throw new Error('항목을 골라 주세요.');
+    date = date || today_();
+    checkDen_(m, it, date, rows_(S.DEN), true);
+    let pt = Number(it['점수']);
+    if (points !== '' && points !== null && points !== undefined && !isNaN(Number(points)) && (code === 'T5' || Number(points) !== 0)) pt = Number(points);
+    if (code === 'T5' && !pt) throw new Error('특별행사는 줄 점수를 적어 주세요.');
+    append_(S.DEN, { ID: uid_('D'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
+      '점수': pt, '상태': '승인', '입력자': '교사', '입력시각': now_(), '메모': memo || '' });
+    return true;
+  });
+}
+
+function apiTithe(pw) {
+  const sc = full_(admin_(pw));
+  if (sc.depts.indexOf(DEN_DEPT) < 0) throw new Error('십일조는 초중고등부 관리자만 처리할 수 있어요.');
+  return locked_(function () {
+    const month = today_().slice(0, 7);
+    const den = rows_(S.DEN);
+    if (den.some(function (r) { return r['코드'] === 'TITHE' && r['날짜'].slice(0, 7) === month; }))
+      throw new Error(month + ' 십일조는 이미 처리했어요.');
+    const rate = Number(settings_()['십일조비율'] || 0.1);
+    const done = [];
+    rows_(S.MEM).filter(function (m) { return m['부서'] === DEN_DEPT && m['상태'] !== '비활성'; }).forEach(function (m) {
+      const b = bal_(den.filter(function (r) { return r['회원ID'] === m.ID; }));
+      const cut = Math.floor(b * rate);
+      if (cut > 0) {
+        append_(S.DEN, { ID: uid_('D'), '날짜': today_(), '회원ID': m.ID, '이름': m['이름'], '코드': 'TITHE', '항목': '십일조',
+          '점수': -cut, '상태': '승인', '입력자': '자동', '입력시각': now_(), '메모': month + ' 십일조 (' + b + ' → ' + (b - cut) + ')' });
+        done.push(m['이름'] + ' -' + cut);
+      }
+    });
+    return done;
+  });
+}
+
+function apiNotice(pw, target, title, body, link, pub) {
+  const sc = admin_(pw);
+  if (!String(title || '').trim()) throw new Error('제목을 적어 주세요.');
+  if (!inScope_(sc, target)) throw new Error('올릴 대상을 골라 주세요.');
+  return locked_(function () {
+    append_(S.NOTICE, { ID: uid_('N'), '날짜': today_(), '부서': target, '제목': String(title).trim(), '내용': String(body || '').trim(), '게시': pub ? 'P' : 'Y', '링크': cleanLink_(link) });
+    return true;
+  });
+}
+
+function apiNoticeShow(pw, id, show) {
+  const sc = admin_(pw);
+  return locked_(function () {
+    const n = rows_(S.NOTICE).find(function (x) { return x.ID === String(id); });
+    if (!n || !inScope_(sc, n['부서'])) throw new Error('이 관리자 권한으로는 바꿀 수 없는 공지예요.');
+    patch_(S.NOTICE, id, { '게시': show ? (show === 'P' ? 'P' : 'Y') : 'N' });
+    return true;
+  });
+}
+
+function apiMemberStatus(pw, id, status) {
+  const sc = admin_(pw);
+  if (['새가족', '정착', '인계완료', '전역', '비활성'].indexOf(status) < 0) throw new Error('상태 값이 이상해요.');
+  if (status === '비활성') full_(sc);
+  return locked_(function () { memberIn_(sc, id); patch_(S.MEM, id, { '상태': status }); return true; });
+}
+
+function apiResetPin(pw, id) {
+  const sc = full_(admin_(pw));
+  return locked_(function () { memberIn_(sc, id); patch_(S.MEM, id, { PIN: '' }); return true; });
+}
+
+/* ───────── 5. QR 출석 · 카톡방 · 회원 관리 ───────── */
+function token_(date, space) {
+  const raw = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(settings_()['QR비밀값'] || 'antioch') + '|' + date + '|' + space);
+  return raw.slice(0, 5).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function cleanLink_(l) {
+  l = String(l || '').trim();
+  if (!l) return '';
+  if (!/^https?:\/\//i.test(l)) throw new Error('링크는 http:// 또는 https:// 로 시작해야 해요.');
+  return l;
+}
+
+// QR을 찍고 들어오면: 그날·그 공간 코드가 맞을 때만 바로 '승인'으로 출석 처리
+function apiQr(id, pin, token, kind) {
+  return locked_(function () {
+    const m = me_(id, pin), t = today_();
+    if (String(token || '') !== token_(t, spaceOf_(m['부서']))) throw new Error('오늘 우리 모임 QR이 아니에요. 교회에 있는 오늘 QR을 다시 찍어 주세요.');
+    noWorship_(m['부서']);
+    if (m['부서'] === DEN_DEPT) {
+      const it = rows_(S.ITEM).find(function (i) { return i['코드'] === ATT_CODE; });
+      if (!it) throw new Error('학생예배 출석 항목이 없어요.');
+      checkDen_(m, it, t, rows_(S.DEN), false, true);
+      append_(S.DEN, { ID: uid_('D'), '날짜': t, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
+        '점수': it['점수'], '상태': '승인', '입력자': 'QR', '입력시각': now_() });
+      return { msg: '학생예배 출석 +' + it['점수'] + ' 데나리온! 예배 잘 드려요 🙏' };
+    }
+    kind = ATT_KINDS.indexOf(kind) >= 0 ? kind : '예배';
+    if (rows_(S.ATT).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === t && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; }))
+      throw new Error('오늘 ' + kind + ' 출석은 이미 했어요 😊');
+    append_(S.ATT, { ID: uid_('A'), '날짜': t, '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '상태': '승인', '입력시각': now_(), '처리': 'QR', '종류': kind });
+    return { msg: kind + ' 출석 완료! 반가워요 🙌' };
+  });
+}
+
+function apiKakao(pw, name, target, link) {
+  const sc = full_(admin_(pw));
+  if (!String(name || '').trim()) throw new Error('카톡방 이름을 적어 주세요.');
+  if (!inScope_(sc, target)) throw new Error('보일 곳을 골라 주세요.');
+  const l = cleanLink_(link);
+  if (!l) throw new Error('카톡방 링크를 넣어 주세요.');
+  return locked_(function () { append_(S.KAKAO, { ID: uid_('K'), '이름': String(name).trim(), '부서': target, '링크': l }); return true; });
+}
+function apiKakaoDel(pw, id) {
+  const sc = full_(admin_(pw));
+  return locked_(function () {
+    const k = rows_(S.KAKAO).find(function (x) { return x.ID === String(id); });
+    if (!k || !inScope_(sc, k['부서'])) throw new Error('이 관리자 권한으로는 뺄 수 없는 카톡방이에요.');
+    patch_(S.KAKAO, id, { '링크': '' });
+    return true;
+  });
+}
+
+// 선생님이 회원 추가·수정 (id가 없으면 새로 추가) — 자기 권한 부서만
+function apiSaveMember(pw, f) {
+  const sc = full_(admin_(pw));
+  return locked_(function () {
+    const name = String(f.name || '').trim();
+    if (!name) throw new Error('이름을 적어 주세요.');
+    if (sc.depts.indexOf(f.dept) < 0) throw new Error('부서를 골라 주세요.');
+    if (['학생', '교사', '신우'].indexOf(f.role) < 0) throw new Error('역할을 골라 주세요.');
+    if (f.id) memberIn_(sc, f.id);
+    const p = { '이름': name, '부서': f.dept, '역할': f.role, '연락처': f.phone || '', '부대': f.unit || '', '계급': f.rank || '',
+      '입대일': f.inDate || '', '전역일': f.outDate || '', '메모': f.memo || '' };
+    const mem = rows_(S.MEM);
+    if (mem.some(function (m) { return m['이름'] === name && m['부서'] === f.dept && m.ID !== f.id; }))
+      throw new Error('같은 부서에 같은 이름이 있어요. 구분되게 적어 주세요 (예: 김민준B).');
+    if (f.id) { patch_(S.MEM, f.id, p); return true; }
+    p.ID = uid_('M'); p['등록일'] = today_(); p['상태'] = f.status || (f.role === '교사' ? '정착' : '새가족');
+    append_(S.MEM, p);
+    return true;
+  });
+}
