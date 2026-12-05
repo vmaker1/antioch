@@ -105,7 +105,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* ▼▼ Apps Script를 '웹 앱'으로 배포한 뒤 나온 주소를 여기에 붙여 넣으세요 ▼▼ */
-const API_URL = 'https://script.google.com/macros/s/여기에_배포_ID/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 async function call(fn, ...args) {
   let res;
