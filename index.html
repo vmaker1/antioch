@@ -268,21 +268,21 @@ function regView() {
     <label>부서</label><select id="rDept" onchange="$('#rSoldier').classList.toggle('hide',this.value!=='신우회')">${opts}</select>
     <label>이름</label><input id="rName">
     <label>연락처 (선택)</label><input id="rPhone" inputmode="tel" placeholder="010-">
-    <div id="rSoldier" class="${BOOT.depts[0] === '신우회' ? '' : 'hide'}">
-      <div class="warnbox">🔒 부대·계급·전역일은 본인과 담당 선생님만 볼 수 있어요. 부대는 ‘○○대대’처럼 짧게 적어 주세요.</div>
-      <div class="row"><div><label>부대 (약칭)</label><input id="rUnit"></div><div><label>계급</label>
-        <select id="rRank"><option value="">선택</option><option>이병</option><option>일병</option><option>상병</option><option>병장</option><option>하사</option><option>중사</option><option>상사</option><option>소위</option><option>중위</option><option>대위</option><option>기타</option></select></div></div>
-      <div class="row"><div><label>입대일</label><input id="rIn" type="date"></div><div><label>전역일</label><input id="rOut" type="date"></div></div>
-    </div>
+    <div id="rSoldier" class="${BOOT.depts[0] === '신우회' ? '' : 'hide'}">${soldierHtml('r', {})}</div>
     <label>비밀번호 (숫자 4자리)</label><input id="rPin" type="password" inputmode="numeric" maxlength="4">
     <button class="btn acc" onclick="doReg()">등록하기</button>
     <button class="btn sub" onclick="loginView()">돌아가기</button>
   </div>`;
+  if ($('#rUnit')) unitSub('r');
 }
 async function doReg() {
   const f = { dept: $('#rDept').value, name: $('#rName').value.trim(), phone: $('#rPhone').value.trim(), pin: $('#rPin').value.trim(),
-    unit: $('#rUnit').value.trim(), rank: $('#rRank').value, inDate: $('#rIn').value, outDate: $('#rOut').value };
-  if (f.dept !== '신우회') { f.unit = f.rank = f.inDate = f.outDate = ''; }
+  };
+  if (f.dept === '신우회') {
+    Object.assign(f, readSoldier('r'));
+    if (!f.unit) return toast('부대를 골라 주세요');
+    if (!f.birth) return toast('생년월일을 넣어 주세요');
+  }
   try {
     const r = await call('apiRegister', f);
     SES = { id: r.id, pin: f.pin }; store('ses_' + SPACE, SES);
@@ -292,6 +292,45 @@ async function doReg() {
   } catch (e) { toast(e); }
 }
 function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('my_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); loginView(); }
+
+/* ── 신우회 정보 입력칸 (등록·내 정보·관리자 공용) ── */
+const UNITS = ['본부대', '수송대', '의무대', '장정대', '통신대', '기타'];
+const UNIT_SUB = { '본부대': ['지원소대', '경비소대'] };
+const RANKS = ['이병', '일병', '상병', '병장', '하사', '중사', '상사', '소위', '중위', '대위', '기타'];
+const CHURCH = ['꾸준히 다녀요', '가끔 다녀요', '예전에 다녔어요', '처음이에요'];
+const BAPT = ['세례 받았어요', '유아세례·입교', '학습만 받았어요', '아직 안 받았어요', '잘 모르겠어요'];
+function opt(list, v, blank) { return (blank ? '<option value="">' + blank + '</option>' : '') + list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join(''); }
+function splitUnit(u) { const a = String(u || '').split(' · '); return { main: a[0] || '', sub: a[1] || '' }; }
+function soldierHtml(p, v) {
+  v = v || {};
+  const u = splitUnit(v.unit), main = UNITS.includes(u.main) ? u.main : (u.main ? '기타' : ''), sub = main === '기타' && !UNITS.includes(u.main) ? u.main : u.sub;
+  return '<div class="warnbox">🔒 아래 정보는 본인과 신우회 담당자만 볼 수 있어요.</div>' +
+    '<div class="row"><div><label>부대</label><select id="' + p + 'Unit" onchange="unitSub(\'' + p + '\')">' + opt(UNITS, main, '선택') + '</select></div>' +
+    '<div><label>계급</label><select id="' + p + 'Rank">' + opt(RANKS, v.rank, '선택') + '</select></div></div>' +
+    '<div id="' + p + 'SubWrap"></div>' +
+    '<div class="row"><div><label>생년월일</label><input id="' + p + 'Birth" type="date" value="' + esc(v.birth) + '"></div><div><label>거주지역 (도시)</label><input id="' + p + 'City" placeholder="예: 부천" value="' + esc(v.city) + '"></div></div>' +
+    '<div class="row"><div><label>입대일</label><input id="' + p + 'In" type="date" value="' + esc(v.inDate) + '"></div><div><label>전역일</label><input id="' + p + 'Out" type="date" value="' + esc(v.outDate) + '"></div></div>' +
+    '<p class="muted" style="margin:12px 0 0">아래는 선택이에요 🙂</p>' +
+    '<div class="row"><div><label>교회 출석</label><select id="' + p + 'Church">' + opt(CHURCH, v.church, '선택 안 함') + '</select></div>' +
+    '<div><label>세례</label><select id="' + p + 'Bapt">' + opt(BAPT, v.baptism, '선택 안 함') + '</select></div></div>' +
+    '<label>교회 봉사 경험</label><input id="' + p + 'Serve" placeholder="예: 찬양팀, 주일학교 교사" value="' + esc(v.serve) + '">' +
+    '<label>나의 달란트(재능)</label><input id="' + p + 'Talent" placeholder="예: 기타·드럼, 영상편집, 요리, 운동" value="' + esc(v.talent) + '">' +
+    '<input type="hidden" id="' + p + 'SubInit" value="' + esc(sub) + '">';
+}
+function unitSub(p) {
+  const main = $('#' + p + 'Unit').value, w = $('#' + p + 'SubWrap'), init = ($('#' + p + 'SubInit') || {}).value || '';
+  if (UNIT_SUB[main]) w.innerHTML = '<label>' + main + ' 소대 (선택)</label><select id="' + p + 'Sub">' + opt(UNIT_SUB[main], init, '선택 안 함') + '</select>';
+  else if (main === '기타') w.innerHTML = '<label>부대 이름</label><input id="' + p + 'Sub" placeholder="부대 이름을 짧게 적어 주세요" value="' + esc(init) + '">';
+  else w.innerHTML = '';
+}
+function readSoldier(p) {
+  const g = id => { const el = $('#' + p + id); return el ? el.value.trim() : ''; };
+  const main = g('Unit'), sub = g('Sub');
+  const unit = main === '기타' ? (sub || '기타') : main && sub ? main + ' · ' + sub : main;
+  return { unit: unit, rank: g('Rank'), birth: g('Birth'), city: g('City'), inDate: g('In'), outDate: g('Out'),
+    church: g('Church'), baptism: g('Bapt'), serve: g('Serve'), talent: g('Talent') };
+}
+function age(b) { if (!b) return ''; const t = kst().date; let a = +t.slice(0, 4) - +b.slice(0, 4); if (t.slice(5) < b.slice(5)) a--; return isNaN(a) ? '' : '만 ' + a + '세'; }
 
 /* ── 회원 화면 ── */
 async function memberHome() {
@@ -359,12 +398,11 @@ function renderMember() {
   if (TAB === 'me') {
     const sol = p.dept === '신우회';
     v.innerHTML = '<div class="card"><h3>내 정보</h3><p class="muted">' + esc(p.dept) + ' · 상태 <span class="tag acc">' + esc(p.status) + '</span></p>' +
-      (sol ? '<div class="warnbox">🔒 부대·계급·전역일은 본인과 담당 선생님만 봐요.</div><div class="row"><div><label>부대</label><input id="mUnit" value="' + esc(p.unit) + '"></div><div><label>계급</label><input id="mRank" value="' + esc(p.rank) + '"></div></div>' +
-        '<div class="row"><div><label>입대일</label><input id="mIn" type="date" value="' + esc(p.inDate) + '"></div><div><label>전역일</label><input id="mOut" type="date" value="' + esc(p.outDate) + '"></div></div>' +
-        (p.outDate ? '<p>전역까지 <span class="dday">' + dday(p.outDate) + '</span></p>' : '') : '') +
-      '<label>연락처</label><input id="mPhone" placeholder="그대로 두려면 비워 두세요">' +
+      (sol ? (p.outDate ? '<p>전역까지 <span class="dday">' + dday(p.outDate) + '</span></p>' : '') + soldierHtml('m', p) : '') +
+      '<label>연락처</label><input id="mPhone" inputmode="tel" value="' + esc(p.phone) + '">' +
       '<label>새 비밀번호 (바꿀 때만)</label><input id="mPin" type="password" inputmode="numeric" maxlength="4">' +
       '<button class="btn" onclick="saveMe()">저장</button></div>';
+    if (sol) unitSub('m');
   }
 }
 const ADS = [];
@@ -409,17 +447,30 @@ function histList(h) {
   if (!h.length) return '<p class="muted">아직 기록이 없어요.</p>';
   return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + '</li>').join('') + '</ul>';
 }
+// 화면은 누르자마자 바꾸고, 저장은 뒤에서 한다. 실패하면 원래대로 되돌리고 알려 준다.
+function softRender() { if (VIEW === 'member' && ['home', 'check'].includes(TAB)) renderMember(); }
+function sendLater(fn, args, snap) {
+  call(fn, ...args).then(() => softRender())
+    .catch(e => { MY = JSON.parse(snap); store('my_' + SPACE, MY); softRender(); toast('저장이 안 됐어요: ' + e); });
+}
 async function denPick(code) {
   if (worship()) return lockCheck();
   const it = MY.den.items.find(i => i.code === code), d = $('#dDate').value;
+  if (MY.den.history.some(h => h.date === d && h.item === it.name && h.status !== '반려')) return toast('그날 ' + it.name + '은(는) 이미 체크했어요.');
   if (!await ask(d + '\n' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
-  try { await call('apiDen', SES.id, SES.pin, code, d); toast('체크했어요! 선생님 확인 후 들어가요 ✨'); renderMember(); }
-  catch (e) { toast(e); }
+  const snap = JSON.stringify(MY);
+  MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인' }); MY.den.pending++;
+  toast('체크했어요! 선생님 확인 후 들어가요 ✨'); renderMember();
+  sendLater('apiDen', [SES.id, SES.pin, code, d], snap);
 }
 async function checkIn(kind) {
   if (worship()) return lockCheck();
-  try { await call('apiCheckIn', SES.id, SES.pin, $('#aDate').value, kind); toast('출석 체크했어요 🙌'); renderMember(); }
-  catch (e) { toast(e); }
+  const d = $('#aDate').value;
+  if (MY.attendance.some(a => a.date === d && a.kind === kind && a.status !== '반려')) return toast('이 날짜 ' + kind + ' 출석은 이미 체크했어요.');
+  const snap = JSON.stringify(MY);
+  MY.attendance.unshift({ date: d, status: '대기', kind: kind });
+  toast(kind + ' 출석 체크했어요 🙌'); renderMember();
+  sendLater('apiCheckIn', [SES.id, SES.pin, d, kind], snap);
 }
 async function addPray() {
   try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); renderMember(); }
@@ -427,7 +478,7 @@ async function addPray() {
 }
 async function saveMe() {
   const f = { phone: $('#mPhone').value.trim(), newPin: $('#mPin').value.trim() };
-  if ($('#mUnit')) Object.assign(f, { unit: $('#mUnit').value.trim(), rank: $('#mRank').value.trim(), inDate: $('#mIn').value, outDate: $('#mOut').value });
+  if ($('#mUnit')) Object.assign(f, readSoldier('m'));
   try {
     await call('apiProfile', SES.id, SES.pin, f);
     if (f.newPin) { SES.pin = f.newPin; store('ses_' + SPACE, SES); }
@@ -454,7 +505,33 @@ async function adminHome() {
   renderAdmin(); lockCheck();
 }
 function reloadAdmin() { renderAdmin(); }   // 처리 결과와 함께 최신 관리자 데이터가 와 있음
-let MEMDEPT = '전체';
+let MEMDEPT = '전체', UNITF = '전체', ADDING = false;
+// 신우회 한 사람 정보 (관리자 화면)
+function soldierInfo(m) {
+  const line = (k, v) => v ? '<span style="display:inline-block;margin-right:10px"><span class="muted">' + k + '</span> ' + esc(v) + '</span>' : '';
+  return '<div style="font-size:13px;margin-top:4px;background:#f7f8fa;border-radius:10px;padding:8px 10px">' +
+    '<div><b>' + esc(m.unit || '부대 미입력') + '</b> ' + esc(m.rank) + (m.outDate ? ' · 전역 ' + esc(m.outDate) + ' <span class="tag acc">' + dday(m.outDate) + '</span>' : '') + '</div>' +
+    '<div>' + line('생년월일', m.birth ? m.birth + ' (' + age(m.birth) + ')' : '') + line('사는 곳', m.city) + line('입대', m.inDate) + '</div>' +
+    '<div>' + line('교회', m.church) + line('세례', m.baptism) + '</div>' +
+    '<div>' + line('봉사 경험', m.serve) + line('달란트', m.talent) + '</div></div>';
+}
+// 신우회 한눈에 보기: 부대별 인원, 곧 전역, 세례·교회 현황, 달란트
+function sinwooSummary() {
+  const ms = AD.members.filter(m => m.dept === '신우회' && !['비활성', '전역'].includes(m.status));
+  if (!ms.length) return '';
+  const cnt = (arr, f) => arr.reduce((o, m) => { const k = f(m) || '미입력'; o[k] = (o[k] || 0) + 1; return o; }, {});
+  const chips = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(e => '<span class="tag">' + esc(e[0]) + ' ' + e[1] + '</span>').join(' ');
+  const t = kst().date;
+  const soon = ms.filter(m => m.outDate && m.outDate >= t).sort((a, b) => a.outDate < b.outDate ? -1 : 1).slice(0, 5);
+  const talents = ms.filter(m => m.talent).map(m => esc(m.name) + ': ' + esc(m.talent));
+  return '<div class="card"><h3>🪖 신우회 현황 (' + ms.length + '명)</h3>' +
+    '<label>부대별</label><div>' + chips(cnt(ms, m => splitUnit(m.unit).main)) + '</div>' +
+    '<label>계급별</label><div>' + chips(cnt(ms, m => m.rank)) + '</div>' +
+    '<label>세례</label><div>' + chips(cnt(ms, m => m.baptism)) + '</div>' +
+    '<label>교회 출석</label><div>' + chips(cnt(ms, m => m.church)) + '</div>' +
+    (soon.length ? '<label>곧 전역</label><ul class="list">' + soon.map(m => '<li>' + esc(m.name) + ' <span class="muted">' + esc(splitUnit(m.unit).main) + '</span> <span class="tag acc">' + dday(m.outDate) + '</span></li>').join('') + '</ul>' : '') +
+    (talents.length ? '<label>달란트</label><div style="font-size:13px">' + talents.join(' · ') + '</div>' : '') + '</div>';
+}
 function renderAdmin() {
   const pend = AD.pendAtt.length + AD.pendDen.length;
   const tabs = [['home', '📋', '확인' + (pend ? '(' + pend + ')' : '')]];
@@ -501,14 +578,16 @@ function renderAdmin() {
     v.innerHTML = '<div class="card"><h3>기도제목 · 고민</h3><p class="muted">‘선생님만’ 표시는 본인이 비공개로 올린 거예요. 따로 나누지 말아 주세요.</p>' + (AD.prays.length ? '<ul class="list">' + AD.prays.map(p => '<li><span class="tag">' + esc(p.dept) + '</span><b>' + esc(p.name) + '</b> <span class="muted">' + esc(p.date) + '</span> ' + (p.pub ? '' : '<span class="tag wait">선생님만</span>') + '<div style="white-space:pre-wrap">' + esc(p.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
   if (TAB === 'mem') {
-    const ms = AD.members.filter(m => MEMDEPT === '전체' || m.dept === MEMDEPT);
+    const ms = AD.members.filter(m => (MEMDEPT === '전체' || m.dept === MEMDEPT) && (MEMDEPT !== '신우회' || UNITF === '전체' || splitUnit(m.unit).main === UNITF || (UNITF === '기타' && !UNITS.includes(splitUnit(m.unit).main))));
     const LIM = AD.scope.limited;
-    v.innerHTML = (LIM ? '<div class="warnbox">🙏 목사님 권한: 모두 보고 승인·공지·상태 변경은 할 수 있어요. 회원 추가·수정과 비밀번호 초기화는 담당 선생님이나 최고 관리자가 해요.</div>' : memForm(EDIT)) + '<div class="seg">' + ['전체'].concat(AD.scope.depts).map(d => '<button class="' + (d === MEMDEPT ? 'on' : '') + '" onclick="MEMDEPT=\'' + d + '\';renderAdmin()">' + d + '</button>').join('') + '</div>' +
+    v.innerHTML = (LIM ? '<div class="warnbox">🙏 목사님 권한: 모두 보고 승인·공지·상태 변경은 할 수 있어요. 회원 추가·수정과 비밀번호 초기화는 담당 선생님이나 최고 관리자가 해요.</div>' : (EDIT || ADDING ? memForm(EDIT) : '<button class="btn acc" style="margin:0 0 12px" onclick="ADDING=true;renderAdmin()">➕ 학생·선생님·신우 추가</button>')) + '<div class="seg">' + ['전체'].concat(AD.scope.depts).map(d => '<button class="' + (d === MEMDEPT ? 'on' : '') + '" onclick="MEMDEPT=\'' + d + '\';renderAdmin()">' + d + '</button>').join('') + '</div>' +
+      (MEMDEPT === '신우회' ? sinwooSummary() + '<div class="seg">' + ['전체'].concat(UNITS).map(u => '<button class="' + (u === UNITF ? 'on' : '') + '" onclick="UNITF=\'' + u + '\';renderAdmin()">' + u + '</button>').join('') + '</div>' : '') +
       '<div class="card"><h3>회원 ' + ms.length + '명</h3><ul class="list">' + ms.map(m => '<li><b>' + esc(m.name) + '</b> <span class="tag acc">' + esc(m.status) + '</span>' + (m.pin ? '' : '<span class="tag">첫 로그인 전</span>') +
         '<div class="muted">' + esc(m.dept) + ' · ' + esc(m.role) + (m.attW === null ? ' · 출석 ' + m.att + '회' : ' · 예배 ' + m.attW + ' · 모임 ' + m.attM + ' (나온 날 ' + m.att + ')') + (m.phone ? ' · ' + esc(m.phone) : '') + '</div>' +
-        (m.dept === '신우회' ? '<div class="muted">' + esc(m.unit || '부대 미입력') + ' ' + esc(m.rank) + (m.outDate ? ' · 전역 ' + esc(m.outDate) + ' (' + dday(m.outDate) + ')' : '') + '</div>' : '') +
+        (m.dept === '신우회' ? soldierInfo(m) : '') +
         '<div class="row" style="margin-top:6px"><select onchange="if(this.value)setStatus(\'' + m.id + '\',this.value)"><option value="">상태 바꾸기</option><option>새가족</option><option>정착</option><option>인계완료</option><option>전역</option>' + (LIM ? '' : '<option>비활성</option>') + '</select>' + (LIM ? '' :
         '<button class="btn sm sub" onclick="editMem(\'' + m.id + '\')">수정</button><button class="btn sm sub" onclick="resetPin(\'' + m.id + '\')">비번 초기화</button>') + '</div></li>').join('') + '</ul></div>';
+    if ($('#eUnit')) unitSub('e');
   }
 }
 function pendCard(title, kind, list, fmt) {
@@ -562,20 +641,21 @@ function qrBig(i) { const l = AD.links[i]; $('#qrbigDate').textContent = l.label
 let EDIT = null;
 function editMem(id) { EDIT = AD.members.find(m => m.id === id) || null; renderAdmin(); window.scrollTo(0, 0); }
 function memForm(m) {
-  const f = m || { dept: MEMDEPT === '전체' ? AD.scope.depts[AD.scope.depts.length - 1] : MEMDEPT, role: '학생' };
+  const dd = MEMDEPT === '전체' ? AD.scope.depts[AD.scope.depts.length - 1] : MEMDEPT;
+  const f = m || { dept: dd, role: dd === '신우회' ? '신우' : '학생' };
   const sel = (id, list, v) => '<select id="' + id + '">' + list.map(x => '<option' + (x === v ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>';
   return '<div class="card"><h3>' + (m ? '✏️ ' + esc(m.name) + ' 정보 고치기' : '➕ 학생·선생님 추가') + '</h3>' +
-    '<div class="row"><div><label>이름</label><input id="eName" value="' + esc(f.name || '') + '"></div><div><label>부서</label>' + sel('eDept', AD.scope.depts, f.dept) + '</div><div><label>역할</label>' + sel('eRole', ['학생', '교사', '신우'], f.role) + '</div></div>' +
+    '<div class="row"><div><label>이름</label><input id="eName" value="' + esc(f.name || '') + '"></div><div><label>부서</label>' + sel('eDept', AD.scope.depts, f.dept).replace('<select id="eDept">', '<select id="eDept" onchange="$(\'#eSol\').classList.toggle(\'hide\',this.value!==\'신우회\')">') + '</div><div><label>역할</label>' + sel('eRole', ['학생', '교사', '신우'], f.role) + '</div></div>' +
     '<label>연락처 (나중에 넣어도 돼요)</label><input id="ePhone" value="' + esc(f.phone || '') + '">' +
-    '<div class="row"><div><label>부대 (신우회)</label><input id="eUnit" value="' + esc(f.unit || '') + '"></div><div><label>계급</label><input id="eRank" value="' + esc(f.rank || '') + '"></div></div>' +
-    '<div class="row"><div><label>입대일</label><input id="eIn" type="date" value="' + esc(f.inDate || '') + '"></div><div><label>전역일</label><input id="eOut" type="date" value="' + esc(f.outDate || '') + '"></div></div>' +
+    '<div id="eSol" class="' + (f.dept === '신우회' ? '' : 'hide') + '">' + soldierHtml('e', f) + '</div>' +
     '<label>메모 (선생님만 봐요)</label><input id="eMemo" value="' + esc(f.memo || '') + '">' +
-    '<button class="btn" onclick="saveMem()">' + (m ? '저장' : '추가하기') + '</button>' + (m ? '<button class="btn sub" onclick="EDIT=null;renderAdmin()">취소</button>' : '<p class="muted">추가한 사람은 처음 로그인할 때 자기 비밀번호 4자리를 정해요.</p>') + '</div>';
+    '<button class="btn" onclick="saveMem()">' + (m ? '저장' : '추가하기') + '</button><button class="btn sub" onclick="EDIT=null;ADDING=false;renderAdmin()">닫기</button>' + (m ? '' : '<p class="muted">추가한 사람은 처음 로그인할 때 자기 비밀번호 4자리를 정해요.</p>') + '</div>';
 }
 async function saveMem() {
   const f = { id: EDIT ? EDIT.id : '', name: $('#eName').value, dept: $('#eDept').value, role: $('#eRole').value, phone: $('#ePhone').value.trim(),
-    unit: $('#eUnit').value.trim(), rank: $('#eRank').value.trim(), inDate: $('#eIn').value, outDate: $('#eOut').value, memo: $('#eMemo').value.trim() };
-  try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; reloadAdmin(); } catch (e) { toast(e); }
+    memo: $('#eMemo').value.trim() };
+  if (f.dept === '신우회') Object.assign(f, readSoldier('e'));
+  try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; ADDING = false; reloadAdmin(); } catch (e) { toast(e); }
 }
 async function noticeShow(id, show) { try { await call('apiNoticeShow', ADMIN, id, show); reloadAdmin(); } catch (e) { toast(e); } }
 async function setStatus(id, st) { try { await call('apiMemberStatus', ADMIN, id, st); toast('‘' + st + '’(으)로 바꿨어요'); reloadAdmin(); } catch (e) { toast(e); } }

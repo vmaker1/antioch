@@ -16,7 +16,8 @@ const S = {
 const HEADERS = {
   '설정': ['항목', '값', '설명'],
   '예배시간': ['요일', '시작', '끝', '이름', '대상'],
-  '회원': ['ID', '이름', '부서', '역할', '연락처', 'PIN', '부대', '계급', '입대일', '전역일', '등록일', '상태', '메모'],
+  '회원': ['ID', '이름', '부서', '역할', '연락처', 'PIN', '부대', '계급', '입대일', '전역일', '등록일', '상태', '메모',
+           '생년월일', '거주지역', '교회출석', '세례', '봉사경험', '재능'],
   '출석': ['ID', '날짜', '회원ID', '이름', '부서', '상태', '입력시각', '처리', '종류'],
   '데나리온항목': ['코드', '항목', '점수', '입력', '하루최대', '주최대', '가능요일', '이후시각', '사용'],
   '데나리온': ['ID', '날짜', '회원ID', '이름', '코드', '항목', '점수', '상태', '입력자', '입력시각', '메모'],
@@ -47,6 +48,14 @@ function setup() {
       sh.getRange(1, 1, 1, HEADERS[name].length).setValues([HEADERS[name]])
         .setFontWeight('bold').setBackground('#e8eef7');
       sh.setFrozenRows(1);
+    } else {
+      // 이미 쓰던 시트: 새로 생긴 칸 이름만 오른쪽 끝에 이어 붙인다 (기존 데이터는 그대로)
+      const have = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
+      const miss = HEADERS[name].filter(function (h) { return have.indexOf(h) < 0; });
+      if (miss.length) {
+        sh.getRange(1, have.length + 1, 1, miss.length).setValues([miss]).setFontWeight('bold').setBackground('#e8eef7');
+        sh.getRange(2, have.length + 1, Math.max(sh.getMaxRows() - 1, 1), miss.length).setNumberFormat('@');
+      }
     }
   });
   seed_(S.SET, [
@@ -347,6 +356,20 @@ function apiStart(space, id, pin) {
   return out;
 }
 
+// 신우회 개인정보 칸 (본인·담당 관리자만 봄)
+const SOLDIER_MAP = { unit: '부대', rank: '계급', inDate: '입대일', outDate: '전역일', birth: '생년월일',
+  city: '거주지역', church: '교회출석', baptism: '세례', serve: '봉사경험', talent: '재능' };
+function soldierIn_(f) {
+  const p = {};
+  Object.keys(SOLDIER_MAP).forEach(function (k) { p[SOLDIER_MAP[k]] = String((f && f[k]) || '').trim().slice(0, 200); });
+  return p;
+}
+function soldierOut_(m) {
+  const o = {};
+  Object.keys(SOLDIER_MAP).forEach(function (k) { o[k] = m[SOLDIER_MAP[k]] || ''; });
+  return o;
+}
+
 function apiRegister(f) {
   return locked_(function () {
     const name = String(f.name || '').trim();
@@ -356,11 +379,10 @@ function apiRegister(f) {
     if (rows_(S.MEM).some(function (m) { return m['이름'] === name && m['부서'] === f.dept; }))
       throw new Error('같은 부서에 같은 이름이 이미 있어요. 목록에서 골라 로그인하거나 선생님께 말씀해 주세요.');
     const id = uid_('M');
-    append_(S.MEM, {
+    append_(S.MEM, Object.assign(f.dept === '신우회' ? soldierIn_(f) : {}, {
       ID: id, '이름': name, '부서': f.dept, '역할': f.dept === '신우회' ? '신우' : '학생',
-      '연락처': f.phone || '', PIN: f.pin, '부대': f.unit || '', '계급': f.rank || '',
-      '입대일': f.inDate || '', '전역일': f.outDate || '', '등록일': today_(), '상태': '새가족'
-    });
+      '연락처': f.phone || '', PIN: f.pin, '등록일': today_(), '상태': '새가족'
+    }));
     return { id: id };
   });
 }
@@ -384,8 +406,8 @@ function apiMy(id, pin) {
   const att = rows_(S.ATT).filter(function (r) { return r['회원ID'] === m.ID; });
   const den = rows_(S.DEN).filter(function (r) { return r['회원ID'] === m.ID; });
   const out = {
-    profile: { id: m.ID, name: m['이름'], dept: dept, role: m['역할'], unit: m['부대'], rank: m['계급'],
-               inDate: m['입대일'], outDate: m['전역일'], status: m['상태'], space: spaceOf_(dept) },
+    profile: Object.assign(soldierOut_(m), { id: m.ID, name: m['이름'], dept: dept, role: m['역할'], phone: m['연락처'],
+               status: m['상태'], space: spaceOf_(dept) }),
     attCount: attCount_(m, att, den),
     crit: Number(st['정착기준'] || 3),
     attendance: (dept === DEN_DEPT
@@ -464,7 +486,7 @@ function apiProfile(id, pin, f) {
   return locked_(function () {
     const m = me_(id, pin);
     const p = { '연락처': f.phone || '' };
-    if (m['부서'] === '신우회') { p['부대'] = f.unit || ''; p['계급'] = f.rank || ''; p['입대일'] = f.inDate || ''; p['전역일'] = f.outDate || ''; }
+    if (m['부서'] === '신우회') Object.assign(p, soldierIn_(f));
     if (f.newPin) {
       if (!/^\d{4}$/.test(f.newPin)) throw new Error('새 비밀번호는 숫자 4자리예요.');
       p.PIN = f.newPin;
@@ -485,10 +507,10 @@ function apiAdmin(pw) {
   const den = rows_(S.DEN).filter(function (r) { return ids[r['회원ID']]; });
   const crit = Number(st['정착기준'] || 3);
   const members = mem.map(function (m) {
-    return { id: m.ID, name: m['이름'], dept: m['부서'], role: m['역할'], status: m['상태'], phone: m['연락처'],
-      unit: m['부대'], rank: m['계급'], inDate: m['입대일'], outDate: m['전역일'], reg: m['등록일'],
+    return Object.assign(soldierOut_(m), { id: m.ID, name: m['이름'], dept: m['부서'], role: m['역할'], status: m['상태'], phone: m['연락처'],
+      reg: m['등록일'],
       memo: m['메모'], att: attCount_(m, att, den), pin: !!m.PIN,
-      attW: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '예배'), attM: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '모임') };
+      attW: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '예배'), attM: m['부서'] === DEN_DEPT ? null : attKind_(att, m.ID, '모임') });
   });
   const tithe = den.filter(function (r) { return r['코드'] === 'TITHE'; }).map(function (r) { return r['날짜'].slice(0, 7); });
   const tg = targets_(sc), today = today_();
@@ -671,8 +693,7 @@ function apiSaveMember(pw, f) {
     if (sc.depts.indexOf(f.dept) < 0) throw new Error('부서를 골라 주세요.');
     if (['학생', '교사', '신우'].indexOf(f.role) < 0) throw new Error('역할을 골라 주세요.');
     if (f.id) memberIn_(sc, f.id);
-    const p = { '이름': name, '부서': f.dept, '역할': f.role, '연락처': f.phone || '', '부대': f.unit || '', '계급': f.rank || '',
-      '입대일': f.inDate || '', '전역일': f.outDate || '', '메모': f.memo || '' };
+    const p = Object.assign(soldierIn_(f.dept === '신우회' ? f : {}), { '이름': name, '부서': f.dept, '역할': f.role, '연락처': f.phone || '', '메모': f.memo || '' });
     const mem = rows_(S.MEM);
     if (mem.some(function (m) { return m['이름'] === name && m['부서'] === f.dept && m.ID !== f.id; }))
       throw new Error('같은 부서에 같은 이름이 있어요. 구분되게 적어 주세요 (예: 김민준B).');
