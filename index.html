@@ -674,7 +674,71 @@ function pledgeCard() {
   return '<div class="card" style="border-left:4px solid var(--main)"><h3>✍️ ' + (thisWeek ? '이번 주' : '지난') + ' 나의 약속 <span class="muted" style="font-weight:500;font-size:12px">' + esc(md(h.date)) + '</span></h3>' +
     '<p style="margin:4px 0;font-size:16px;font-weight:700">' + esc(p.keep) + '</p>' +
     (p.check ? '<p class="muted" style="margin:6px 0 0">지난주 점검: ' + esc(p.check) + '</p>' : '') +
-    '<p class="muted" style="margin:6px 0 0">' + (thisWeek ? '다음 주일 예배 뒤에 지켰는지 점검하고, 선생님이 확인하면 미션 +5 달란트예요.' : '오늘 예배가 끝나면 이 약속을 점검하고 새 약속을 써요.') + '</p></div>';
+    '<p class="muted" style="margin:6px 0 0">' + (thisWeek ? '다음 주일 예배 뒤에 지켰는지 점검하고, 선생님이 확인하면 미션 +5 달란트예요.' : '오늘 예배가 끝나면 이 약속을 점검하고 새 약속을 써요.') + '</p>' +
+    (thisWeek ? '<button class="btn sub" onclick="remindAsk()">⏰ 이번 주 약속 알림 받기</button>' : '') + '</div>';
+}
+/* ── 휴대폰 캘린더 알림: 내가 고른 시간에 이번 주 약속을 알려 줘요 ── */
+async function remindAsk() {
+  const h = lastPledge(), keep = h ? parsePledge(h.memo).keep : '';
+  if (!keep) return toast('먼저 이번 주 약속을 써 주세요');
+  const saved = load('remind') || { t: '08:00', days: '월~토' };
+  let days = saved.days;
+  const r = await ask('⏰ 약속 알림 시간', {
+    html: '<p class="muted" style="margin:0 0 8px">고른 시간에 휴대폰 캘린더가 이번 주 약속을 알려 줘요. 다음 주일에 새 약속을 쓰면 다시 받으면 돼요.</p>' +
+      '<label>알림 시간</label><input id="rTime" type="time" value="' + esc(saved.t) + '" style="font-size:22px;font-weight:800;text-align:center">' +
+      '<div class="typeseg" style="margin-top:8px">' + ['07:00', '07:30', '08:00', '21:30'].map(t => '<button type="button" data-t="' + t + '">' + t + '</button>').join('') + '</div>' +
+      '<label>어느 날</label><div class="typeseg" id="rDays"><button type="button" data-d="월~토"' + (days === '월~토' ? ' class="on"' : '') + '>월~토</button><button type="button" data-d="매일"' + (days === '매일' ? ' class="on"' : '') + '>매일</button><button type="button" data-d="평일"' + (days === '평일' ? ' class="on"' : '') + '>평일만</button></div>',
+    ok: '캘린더에 넣기',
+    init: () => {
+      document.querySelectorAll('.typeseg button[data-t]').forEach(b => b.onclick = () => { $('#rTime').value = b.dataset.t; });
+      document.querySelectorAll('#rDays button').forEach(b => b.onclick = () => { days = b.dataset.d; document.querySelectorAll('#rDays button').forEach(x => x.classList.toggle('on', x === b)); });
+    },
+    read: () => { const t = $('#rTime').value; if (!/^\d\d:\d\d$/.test(t)) { toast('시간을 골라 주세요'); return undefined; } return { t: t, days: days }; }
+  });
+  if (!r) return;
+  store('remind', r);
+  const n = makeIcs(r.t, r.days, keep);
+  if (!n) return toast('이번 주에 남은 알림 날짜가 없어요. 다음 주일에 다시 받아 주세요');
+  toast('캘린더에서 ‘추가’를 눌러 주세요 (' + n + '번 알림)');
+}
+function icsEsc(t) { return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+function icsFold(line) {   // 한 줄 75바이트 넘지 않게 접기 (한글 3바이트)
+  const enc = new TextEncoder(), out = []; let cur = '', n = 0;
+  for (const ch of line) { const b = enc.encode(ch).length; if (n + b > 73) { out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; }
+  out.push(cur); return out.join('\r\n');
+}
+// 이번 주(주일~토) 중 아직 안 지난 날마다 알림 하나씩
+function makeIcs(time, days, keep) {
+  const now = kst(), ws = wk(now.date), dates = [];
+  for (let i = 0; i < 7; i++) {
+    const d = addD(ws, i), dow = new Date(d + 'T00:00:00Z').getUTCDay();
+    if (days === '월~토' && dow === 0) continue;
+    if (days === '평일' && (dow === 0 || dow === 6)) continue;
+    if (d < now.date || (d === now.date && time <= now.hm)) continue;
+    dates.push(d);
+  }
+  if (!dates.length) return 0;
+  const utc = (d, t) => { const x = new Date(d + 'T' + t + ':00+09:00'); return x.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''); };
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const link = spaceLink(SPACE), uidBase = 'antioch-' + (SES ? SES.id : 'me') + '-' + ws;
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Antioch//Moim//KO', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  dates.forEach(d => {
+    L.push('BEGIN:VEVENT', 'UID:' + uidBase + '-' + d + '@antioch', 'DTSTAMP:' + stamp, 'DTSTART:' + utc(d, time), 'DTEND:' + utc(d, hmAdd(time, 10)),
+      icsFold('SUMMARY:' + icsEsc('✍️ 오늘의 약속: ' + keep)),
+      icsFold('DESCRIPTION:' + icsEsc('이번 주 나의 약속\n' + keep + '\n\n오늘 큐티·성경 읽기 인증하기: ' + link)),
+      icsFold('URL:' + link),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', icsFold('DESCRIPTION:' + icsEsc('오늘의 약속: ' + keep)), 'END:VALARM', 'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  const body = L.join('\r\n') + '\r\n';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  if (ios) { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(body); }
+  else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar;charset=utf-8' }));
+    a.download = '이번주_약속_알림.ics'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  window.__lastIcs = body;
+  return dates.length;
 }
 // 학생·신우 안내 페이지
 function guideHtml() {
