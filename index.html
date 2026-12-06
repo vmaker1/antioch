@@ -1013,8 +1013,9 @@ async function saveMe() {
 /* ── 선생님·관리자 ── */
 async function adminLogin() {
   const r = await ask('선생님·관리자 들어가기', {
-    html: '<label>이름 (기록로그에 남아요)</label><input id="aName" value="' + esc(load('admName') || '') + '" placeholder="예: 이명지">' +
-      '<label>관리자 비밀번호</label><input id="mVal" type="password" autocomplete="current-password">',
+    html: '<label>이름</label><input id="aName" value="' + esc(load('admName') || '') + '" placeholder="예: 이명지">' +
+      '<label>비밀번호</label><input id="mVal" type="password" autocomplete="current-password" placeholder="선생님은 내 4자리 비밀번호">' +
+      '<p class="muted" style="margin:6px 0 0">선생님은 회원 명단에 있는 내 이름과 내 비밀번호로 들어와요. 목사님·담당자는 받은 관리자 비밀번호를 넣어요.</p>',
     init: () => { ($('#aName').value ? $('#mVal') : $('#aName')).focus(); $('#mVal').onkeydown = e => { if (e.key === 'Enter') $('#mOk').click(); }; },
     read: () => { const n = $('#aName').value.trim(), pw = $('#mVal').value; if (!n) { toast('이름을 적어 주세요'); return undefined; } if (!pw) { toast('비밀번호를 넣어 주세요'); return undefined; } return { n: n, pw: pw }; }
   });
@@ -1198,11 +1199,12 @@ function memForm(m) {
     '<label>연락처 (나중에 넣어도 돼요)</label><input id="ePhone" value="' + esc(f.phone || '') + '">' +
     '<div id="eSol" class="' + (f.dept === '신우회' ? '' : 'hide') + '">' + soldierHtml('e', f) + '</div>' +
     '<label>메모 (선생님만 봐요)</label><input id="eMemo" value="' + esc(f.memo || '') + '">' +
+    (AD.scope.super ? '<label>비밀번호 새로 정하기 (숫자 4자리, 바꿀 때만)</label><input id="ePin" inputmode="numeric" maxlength="4" placeholder="' + (m && m.pin ? '지금 정해져 있어요' : '아직 없어요') + '"><p class="muted" style="margin:4px 0 0">역할이 ‘교사’면 이 이름과 비밀번호로 선생님 관리자 화면에 들어올 수 있어요.</p>' : '') +
     '<button class="btn" onclick="saveMem()">' + (m ? '저장' : '추가하기') + '</button><button class="btn sub" onclick="EDIT=null;ADDING=false;renderAdmin()">닫기</button>' + (m ? '' : '<p class="muted">추가한 사람은 처음 로그인할 때 자기 비밀번호 4자리를 정해요.</p>') + '</div>';
 }
 async function saveMem() {
   const f = { id: EDIT ? EDIT.id : '', name: $('#eName').value, dept: $('#eDept').value, role: $('#eRole').value, phone: $('#ePhone').value.trim(),
-    memo: $('#eMemo').value.trim() };
+    memo: $('#eMemo').value.trim(), pin: $('#ePin') ? $('#ePin').value.trim() : '' };
   if (f.dept === '신우회') Object.assign(f, readSoldier('e'));
   try { await call('apiSaveMember', ADMIN, f); toast(EDIT ? '저장했어요' : '추가했어요'); EDIT = null; ADDING = false; reloadAdmin(); } catch (e) { toast(e); }
 }

@@ -286,10 +286,18 @@ function me_(id, pin) {
 // 관리자 권한: 최고 관리자는 전부, 초중고등부/신우회 관리자는 자기 공간만
 // 관리자 요청은 '비밀번호\u0001이름' 형태로 온다 (이름은 기록로그용)
 function admin_(pw) {
-  const parts = String(pw || '').split('\u0001');
-  const sc = adminScope_(parts[0]);
-  sc.who = String(parts[1] || '').trim().slice(0, 20) || sc.label;
+  const parts = String(pw || '').split('\u0001'), name = String(parts[1] || '').trim().slice(0, 20);
+  const sc = teacherScope_(name, parts[0]) || adminScope_(parts[0]);
+  sc.who = sc.who || name || sc.label;
   return sc;
+}
+// 선생님 개인 비밀번호: 회원 시트에서 역할이 '교사'인 사람은 자기 이름 + 자기 4자리로 그 부서 관리자 화면에 들어온다
+function teacherScope_(name, pin) {
+  if (!name || !pin) return null;
+  const m = rows_(S.MEM).find(function (r) { return r['이름'] === name && r['역할'] === '교사' && r['상태'] !== '비활성' && r.PIN && r.PIN === String(pin); });
+  if (!m) return null;
+  const k = spaceOf_(m['부서']);
+  return { super: false, limited: false, label: m['부서'] + ' 선생님', who: name, spaces: [k], depts: SPACES[k].depts.slice() };
 }
 function adminScope_(p) {
   const st = settings_();
@@ -299,7 +307,7 @@ function adminScope_(p) {
     return { super: false, limited: true, label: st['목사님이름'] || '목사님', spaces: ['school', 'sinwoo'], depts: ALL_DEPTS.slice() };
   if (p && p === st['초중고등부관리자비밀번호']) return { super: false, limited: false, label: '초중고등부 관리자', spaces: ['school'], depts: SPACES.school.depts.slice() };
   if (p && p === st['신우회관리자비밀번호']) return { super: false, limited: false, label: '신우회 관리자', spaces: ['sinwoo'], depts: SPACES.sinwoo.depts.slice() };
-  throw new Error('관리자 비밀번호가 맞지 않아요.');
+  throw new Error('이름이나 비밀번호가 맞지 않아요. 선생님은 회원 명단의 내 이름과 내 4자리 비밀번호로 들어와요.');
 }
 // 기록로그: 신청·승인·반려·수정·선생님 입력·십일조를 모두 남긴다
 // 시트가 아직 없으면 (setup 전) 만들어 둔다
@@ -827,7 +835,12 @@ function apiSaveMember(pw, f) {
     const mem = rows_(S.MEM);
     if (mem.some(function (m) { return m['이름'] === name && m['부서'] === f.dept && m.ID !== f.id; }))
       throw new Error('같은 부서에 같은 이름이 있어요. 구분되게 적어 주세요 (예: 김민준B).');
-    if (f.id) { patch_(S.MEM, f.id, p); return true; }
+    if (f.pin) {
+      if (!sc.super) throw new Error('비밀번호는 최고 관리자만 정할 수 있어요.');
+      if (!/^\d{4}$/.test(String(f.pin))) throw new Error('비밀번호는 숫자 4자리예요.');
+      p.PIN = String(f.pin);
+    }
+    if (f.id) { patch_(S.MEM, f.id, p); log_(sc.who, sc.label, Object.assign({}, p, { '이름': name, '부서': f.dept }), '회원 수정', '', f.pin ? '비밀번호 새로 정함' : ''); return true; }
     p.ID = uid_('M'); p['등록일'] = today_(); p['상태'] = f.status || (f.role === '교사' ? '정착' : '새가족');
     append_(S.MEM, p);
     return true;
