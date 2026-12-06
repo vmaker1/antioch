@@ -74,6 +74,8 @@
   #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
   #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
   #qrbig.on{display:flex}
+  .hbtns{display:flex;gap:6px;flex-shrink:0}
+  #modeBtn{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:800}
   .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
   .pick{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 4px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink)}
   .pick.on{border-color:var(--main);background:var(--main);color:#fff}
@@ -176,7 +178,7 @@
 <body>
 <header>
   <div><h1 id="title">안디옥 모임방</h1><small id="who"></small></div>
-  <button id="logout" class="hide" onclick="logout()">나가기</button>
+  <span class="hbtns"><button id="modeBtn" class="hide"></button><button id="logout" class="hide" onclick="logout()">나가기</button></span>
 </header>
 <main id="app"><div class="spin">불러오는 중…</div></main>
 <nav class="tabs hide" id="tabs"></nav>
@@ -384,7 +386,20 @@ async function doReg() {
     memberHome();
   } catch (e) { toast(e); }
 }
-function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('my_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); loginView(); }
+function logout() { SES = null; ADMIN = null; AD = null; MY = null; store('ses_' + SPACE, null); store('my_' + SPACE, null); store('adm', null); TAB = 'home'; lockCheck(); setModeBtn(); loginView(); }
+// 선생님: 내 화면 ↔ 선생님 모드 바로 오가기 (같은 이름·비밀번호)
+function setModeBtn() {
+  const b = $('#modeBtn');
+  if (!ADMIN && MY && MY.profile && MY.profile.role === '교사' && SES) { b.textContent = '🧑‍🏫 선생님 모드'; b.onclick = toTeacher; b.classList.remove('hide'); }
+  else if (ADMIN && SES && MY && MY.profile && MY.profile.role === '교사') { b.textContent = '👤 내 화면'; b.onclick = toMember; b.classList.remove('hide'); }
+  else b.classList.add('hide');
+}
+async function toTeacher() {
+  ADMIN = SES.pin + '\u0001' + MY.profile.name; TAB = 'home';
+  try { await adminHome(); store('adm', ADMIN); store('admName', MY.profile.name); setModeBtn(); }
+  catch (e) { ADMIN = null; showMember(false); toast('선생님 모드에 들어가지 못했어요. 최고 관리자에게 회원 명단에서 역할이 ‘교사’인지 확인해 달라고 해 주세요.'); }
+}
+function toMember() { ADMIN = null; AD = null; store('adm', null); TAB = 'home'; showMember(false); memberHome(); }
 
 /* ── 신우회 정보 입력칸 (등록·내 정보·관리자 공용) ── */
 const UNITS = ['본부대', '수송대', '의무대', '장정대', '통신대', '기타'];
@@ -848,6 +863,7 @@ async function showMember(fresh) {
   if (MY.profile.space !== SPACE) { toast('다른 모임 링크예요. 우리 모임 링크로 들어와 주세요'); return logout(); }
   $('#who').textContent = MY.profile.dept + ' · ' + MY.profile.name;
   $('#logout').classList.remove('hide');
+  setModeBtn();
   renderMember();
   if (QRT && fresh) {
     const tk = QRT; QRT = '';
@@ -1033,6 +1049,8 @@ async function adminHome() {
   $('#logout').classList.remove('hide');
   if (!['home', 'book', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
   renderAdmin(); lockCheck();
+  if (!MY && SES) MY = load('my_' + SPACE);
+  setModeBtn();
 }
 function reloadAdmin() { renderAdmin(); }   // 처리 결과와 함께 최신 관리자 데이터가 와 있음
 let MEMDEPT = '전체', UNITF = '전체', ADDING = false;
