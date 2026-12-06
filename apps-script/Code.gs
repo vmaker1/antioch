@@ -86,7 +86,7 @@ function setup() {
   // 코드, 항목, 점수, 입력(학생/교사), 하루최대, 주최대, 가능요일, 이후시각(안 씀), 사용, 연결예배, 기록
   //  연결예배: 그 예배 10분 전~시작, 끝나고 20분 안에만 본인 인증 / 기록: Y면 한 줄 기록 필수
   seed_(S.ITEM, [
-    ['W1', '학생예배 출석', '8', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', ''],
+    ['W1', '학생예배 출석', '8', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', 'Y'],
     ['W2', '주일 대예배', '3', '학생', '1', '1', '일', '', 'Y', '대예배', ''],
     ['W3', '오후 예배', '3', '학생', '1', '1', '일', '', 'Y', '오후 예배', ''],
     ['B1', '헌금 준비', '1', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', ''],
@@ -94,9 +94,9 @@ function setup() {
     ['L2', '한 주 미션 완료', '5', '교사', '1', '1', '', '', 'Y', '', ''],
     ['T1', '앞자리(1~2째 줄) 모범', '2', '교사', '1', '1', '일', '', 'Y', '', ''],
     ['T2', '예배 준비(찬양팀·방송팀)', '3', '교사', '1', '1', '', '', 'Y', '', ''],
-    ['T3', '대표기도', '5', '교사', '1', '1', '', '', 'Y', '', ''],
+    ['T3', '대표기도', '3', '교사', '1', '1', '', '', 'Y', '', ''],
     ['T4', '예배 중 졸음 (주의 후)', '-2', '교사', '', '', '', '', 'Y', '', ''],
-    ['T5', '특별행사 참여', '0', '교사', '', '', '', '', 'Y', '', '']
+    ['T5', '특별행사 참여', '10', '교사', '', '', '', '', 'Y', '', '']
   ]);
   fillItemDefaults_();
   const today = today_();
@@ -113,7 +113,7 @@ function setup() {
 
 // 나중에 생긴 설정값: 시트에 없으면 아래에 추가 (있으면 그대로)
 const SETTING_DEFAULTS = [
-  ['인증전분', '10', '예배 시작 몇 분 전부터 인증 가능'],
+  ['인증전분', '0', '예배 시작 몇 분 전부터 인증 가능 (0이면 예배가 끝난 뒤에만)'],
   ['인증후분', '20', '예배 끝나고 몇 분 안까지 인증 가능'],
   ['신우회예배시간', '대예배', "신우회 '예배 출석'이 연결된 예배 이름 ('예배시간' 시트의 이름)"],
   ['신우회모임시간', '', "신우회 '모임 출석'이 연결된 시간 이름. 비우면 시간 제한 없이 그날만"]
@@ -125,7 +125,7 @@ function ensureSettings_(list) {
 }
 // 예전에 만든 항목 줄에 새 칸(연결예배·기록) 기본값 채우기 — 비어 있을 때만
 function fillItemDefaults_() {
-  const D = { W1: ['초중고등부 예배', ''], W2: ['대예배', ''], W3: ['오후 예배', ''], B1: ['초중고등부 예배', ''], L1: ['', 'Y'] };
+  const D = { W1: ['초중고등부 예배', 'Y'], W2: ['대예배', ''], W3: ['오후 예배', ''], B1: ['초중고등부 예배', ''], L1: ['', 'Y'] };
   const sh = sh_(S.ITEM), v = sh.getDataRange().getValues(), h = v[0].map(String);
   const ci = h.indexOf('코드'), cl = h.indexOf('연결예배'), cn = h.indexOf('기록'), cname = h.indexOf('항목');
   if (cl < 0) return;
@@ -412,7 +412,7 @@ function apiBoot(space) {
     depts: sp.depts,
     warn: st['경고문구'] || '',
     times: timesFor_(k).map(function (r) { return { d: r['요일'], s: pad_(r['시작']), e: pad_(r['끝']), n: r['이름'] }; }),
-    win: { before: Number(st['인증전분'] || 10), after: Number(st['인증후분'] || 20) },
+    win: { before: Number(st['인증전분'] || 0), after: Number(st['인증후분'] || 20) },
     sw: { '예배': st['신우회예배시간'] || '', '모임': st['신우회모임시간'] || '' },
     ads: rows_(S.NOTICE).filter(function (n) { return n['게시'] === 'P' && (n['부서'] === sp.label || sp.depts.indexOf(n['부서']) >= 0); })
       .reverse().slice(0, 5).map(function (n) { return { date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'] }; }),
@@ -554,7 +554,8 @@ function apiDen(id, pin, code, date, memo) {
     date = today_();   // 본인 인증은 오늘 것만
     if (it['연결예배']) checkWindow_(it['연결예배'], 'school', it['항목']);
     memo = String(memo || '').trim().slice(0, 500);
-    if (it['기록'] === 'Y' && memo.replace(/^\[[^\]]*\]\s*/, '').length < 5) throw new Error('무엇을 했는지 5자 이상 적어 주세요.');
+    if (it['기록'] === 'Y' && memo.replace(/\[[^\]]*\]\s*/g, '').length < (it['코드'] === ATT_CODE ? 10 : 5))
+      throw new Error(it['코드'] === ATT_CODE ? '이번 주 실천할 일과 지킬 일을 구체적으로 적어 주세요.' : '무엇을 했는지 5자 이상 적어 주세요.');
     checkDen_(m, it, date, rows_(S.DEN), false);
     append_(S.DEN, { ID: uid_('D'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
       '점수': it['점수'], '상태': '대기', '입력자': '본인', '입력시각': now_(), '메모': memo });
@@ -607,6 +608,11 @@ function apiAdmin(pw) {
   const tithe = den.filter(function (r) { return r['코드'] === 'TITHE'; }).map(function (r) { return r['날짜'].slice(0, 7); });
   const tg = targets_(sc), today = today_();
   return {
+    pledges: (function () {
+      const o = {};
+      den.forEach(function (r) { if (r['코드'] === ATT_CODE && r['메모'] && r['상태'] !== '반려') o[r['회원ID']] = { date: r['날짜'], memo: r['메모'] }; });
+      return o;
+    })(),
     logs: (function () { try { ensureSheet_(S.LOG); } catch (e) {} return rows_(S.LOG); })().filter(function (l) { return sc.depts.indexOf(l['부서']) >= 0; }).slice(-150).reverse()
       .map(function (l) { return [l['시각'], l['누가'], l['권한'], l['대상'], l['부서'], l['동작'], l['항목'], l['내용']]; }),
     scope: { super: sc.super, limited: !!sc.limited, who: sc.who, label: sc.label, depts: sc.depts, targets: tg },
@@ -826,15 +832,15 @@ function apiSaveMember(pw, f) {
 function addMin_(hm, n) { const a = hm.split(':').map(Number); let t = a[0] * 60 + a[1] + n; t = Math.max(0, Math.min(t, 1439)); return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + t % 60).slice(-2); }
 // 연결된 예배의 '시작 10분 전 ~ 시작' 또는 '끝 ~ 끝나고 20분' 안에만 본인 인증
 function checkWindow_(timeName, space, what) {
-  const st = settings_(), before = Number(st['인증전분'] || 10), after = Number(st['인증후분'] || 20);
+  const st = settings_(), before = Number(st['인증전분'] || 0), after = Number(st['인증후분'] || 20);
   const d = dow_(today_()), now = hm_();
   const list = timesFor_(space).filter(function (r) { return r['이름'] === timeName; });
   if (!list.length) return;   // 시간표에 없는 이름이면 제한 없음
   const today = list.filter(function (r) { return r['요일'] === d; });
-  const txt = list.map(function (r) { const s = pad_(r['시작']), e = pad_(r['끝']); return r['요일'] + ' ' + addMin_(s, -before) + '~' + s + ', ' + e + '~' + addMin_(e, after); }).join(' / ');
+  const txt = list.map(function (r) { const s = pad_(r['시작']), e = pad_(r['끝']); return r['요일'] + ' ' + (before > 0 ? addMin_(s, -before) + '~' + s + ', ' : '') + e + '~' + addMin_(e, after); }).join(' / ');
   const ok = today.some(function (r) {
     const s = pad_(r['시작']), e = pad_(r['끝']);
-    return (now >= addMin_(s, -before) && now < s) || (now >= e && now <= addMin_(e, after));
+    return (before > 0 && now >= addMin_(s, -before) && now < s) || (now >= e && now <= addMin_(e, after));
   });
   if (!ok) throw new Error(what + '은(는) ' + txt + '에만 인증할 수 있어요.');
 }
