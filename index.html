@@ -6,23 +6,24 @@
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-  :root{--bg:#f6f4ef;--card:#fff;--ink:#1f2a37;--sub:#6b7280;--line:#e5e1d8;--main:#1e3a5f;--accent:#c8873a;--ok:#2f7d4f;--no:#b23b3b;--wait:#a86b00;}
+  :root{--bg:#eef2f8;--card:#fff;--ink:#16233b;--sub:#66718a;--line:#dde3ee;--main:#2e5aac;--navy:#16233b;--gold:#e8b03a;--gold-d:#9a6b00;--accent:#e8b03a;--ok:#2f9c7a;--no:#c4453f;--wait:#b9790a;}
   *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
-  header{background:var(--main);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+  body{margin:0;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.55;letter-spacing:-.2px;-webkit-font-smoothing:antialiased}
+  header{background:var(--navy);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
   header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:-.3px}
   header small{opacity:.8;font-size:12px}
   header button{background:transparent;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:8px;padding:4px 10px;font-size:12px}
   main{max-width:640px;margin:0 auto;padding:14px 14px 90px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-  .card h3{margin:0 0 8px;font-size:15px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .card h3{margin:0 0 10px;font-size:16px;font-weight:800;letter-spacing:-.4px}
   label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
   input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;font-family:inherit}
   textarea{min-height:80px;resize:vertical}
-  .btn{display:inline-block;border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;background:var(--main);color:#fff;cursor:pointer;width:100%;margin-top:12px}
+  .btn{display:inline-block;border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:700;background:var(--main);color:#fff;cursor:pointer;width:100%;margin-top:12px}
   .btn.sub{background:#eef1f5;color:var(--main)}
-  .btn.acc{background:var(--accent)}
+  .btn.acc{background:var(--gold);color:var(--navy)}
   .btn.sm{width:auto;padding:6px 10px;font-size:13px;margin:0}
   .btn.ok{background:var(--ok)} .btn.no{background:var(--no)}
   .btn:disabled{opacity:.5}
@@ -38,10 +39,10 @@
   .list li:last-child{border:0}
   .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#eef1f5;color:var(--main);margin-right:4px}
   .tag.ok{background:#e4f3ea;color:var(--ok)} .tag.no{background:#f8e5e5;color:var(--no)} .tag.wait{background:#fbf0dc;color:var(--wait)}
-  .tag.acc{background:#fbeedd;color:var(--accent)}
+  .tag.acc{background:#fdf1d4;color:var(--gold-d)}
   .items{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .item{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;text-align:left;font-size:14px;cursor:pointer;font-family:inherit}
-  .item b{display:block;font-size:20px;color:var(--accent)}
+  .item b{display:block;font-size:20px;color:var(--gold-d)}
   .item small{color:var(--sub)}
   nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6}
   nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:11px;color:var(--sub);font-family:inherit}
@@ -52,7 +53,7 @@
   .board .band{position:absolute;top:0;bottom:0;opacity:.28}
   .board .lbl{position:absolute;left:8px;top:3px;font-size:13px;color:var(--ink);font-weight:600}
   .board .val{position:absolute;right:8px;top:3px;font-size:13px;font-weight:700}
-  .dday{font-size:28px;font-weight:800;color:var(--accent)}
+  .dday{font-size:28px;font-weight:800;color:var(--main)}
   #lock{position:fixed;inset:0;background:linear-gradient(160deg,#1e3a5f,#0f1f33);color:#fff;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px}
   #lock.on{display:flex}
   #lock .big{font-size:64px;margin-bottom:10px}
@@ -73,6 +74,46 @@
   #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
   #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
   #qrbig.on{display:flex}
+  /* 금화 히어로 */
+  .hero{display:flex;gap:16px;align-items:center;background:var(--navy);color:#fff;border-radius:20px;padding:18px 16px;margin-bottom:12px}
+  .coin{--p:0;flex:0 0 132px;height:132px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) calc(var(--p)*1%),rgba(255,255,255,.14) 0)}
+  .coin>div{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;text-align:center;
+    background:radial-gradient(circle at 35% 30%,#fff3cf 0,#f4c95a 38%,#d9971c 100%);color:#4a3100;box-shadow:inset 0 -6px 0 rgba(0,0,0,.12),inset 0 4px 0 rgba(255,255,255,.45)}
+  .coin b{display:block;font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+  .coin small{display:block;font-size:11px;font-weight:700;opacity:.8}
+  .hero h2{margin:0 0 2px;font-size:20px;font-weight:800;letter-spacing:-.5px}
+  .hero p{margin:2px 0;font-size:13px;color:#c8d2e6}
+  .hero .bar{height:8px;background:rgba(255,255,255,.14);border-radius:8px;overflow:hidden;margin:8px 0 4px}
+  .hero .bar i{display:block;height:100%;background:var(--gold);border-radius:8px}
+  .hero .fire{display:inline-block;margin-top:6px;background:rgba(232,176,58,.18);color:#ffd77a;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
+  /* 지금 인증 */
+  .now{border-radius:16px;padding:14px 16px;margin-bottom:12px;background:#fff;border:2px solid var(--line)}
+  .now.open{border-color:var(--gold);background:#fffaf0}
+  .now h3{margin:0 0 6px;font-size:15px;font-weight:800}
+  .now p{margin:0;font-size:13px;color:var(--sub)}
+  .now .btn{margin-top:10px}
+  /* 인증 타일 */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:14px 12px 12px;font-family:inherit;color:var(--ink);cursor:pointer;min-height:118px}
+  .tile .ic{font-size:26px;line-height:1}
+  .tile .nm{display:block;font-weight:800;font-size:14.5px;margin-top:8px;letter-spacing:-.3px}
+  .tile .pt{position:absolute;top:12px;right:12px;font-weight:900;color:var(--gold-d);font-size:15px}
+  .tile .st{display:block;font-size:11.5px;color:var(--sub);margin-top:4px;line-height:1.35}
+  .tile.open{border-color:var(--gold);background:#fffaf0;box-shadow:0 0 0 3px rgba(232,176,58,.18)}
+  .tile.open .st{color:var(--gold-d);font-weight:700}
+  .tile.done{background:#f1faf6;border-color:#bfe5d6}
+  .tile.done .st{color:var(--ok);font-weight:700}
+  .tile.lock{opacity:.62}
+  .tile.wide{grid-column:1/-1;min-height:0;display:flex;gap:12px;align-items:center}
+  .tile.wide .nm{margin-top:0}
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .quick button,.quick a{border:0;background:#fff;border-radius:14px;padding:10px 4px;font-family:inherit;font-size:12px;color:var(--ink);text-align:center;text-decoration:none;border:1px solid var(--line)}
+  .quick i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}
+  .note{background:#f7f9fc;border-left:3px solid var(--gold);padding:6px 10px;border-radius:0 8px 8px 0;font-size:13px;margin-top:4px;white-space:pre-wrap;color:#33415c}
+  .typeseg{display:flex;gap:8px;margin:6px 0 10px}
+  .typeseg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink)}
+  .typeseg button.on{border-color:var(--main);background:#eaf0fb;color:var(--main)}
+  @media (prefers-reduced-motion:no-preference){.tile.open{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{box-shadow:0 0 0 6px rgba(232,176,58,.10)}}}
   .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px -4px;border:1px solid var(--line);border-radius:10px}
   .tbl table{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%;white-space:nowrap}
   .tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center}
@@ -133,7 +174,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
-const AD_ACT = ['apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+const AD_ACT = ['apiSetChurch', 'apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
 let BUSY = 0;
 function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
@@ -165,17 +206,18 @@ function ask(msg, o) {
   o = o || {};
   return new Promise(done => {
     $('#mMsg').textContent = msg;
-    $('#mIn').innerHTML = o.input === 'password' ? '<input id="mVal" type="password" autocomplete="current-password">'
-      : o.input === 'text' ? '<textarea id="mVal" readonly></textarea>' : '';
+    $('#mIn').innerHTML = o.html || (o.input === 'password' ? '<input id="mVal" type="password" autocomplete="current-password">'
+      : o.input === 'text' ? '<textarea id="mVal" readonly></textarea>' : '');
     if (o.input === 'text') $('#mVal').value = o.value || '';
     $('#mNo').classList.toggle('hide', !!o.okOnly);
     $('#mMsg').style.paddingRight = '36px';
     $('#mOk').textContent = o.ok || '확인';
     const end = v => { $('#modal').classList.remove('on'); done(v); };
-    $('#mOk').onclick = () => end(o.input === 'password' ? $('#mVal').value : true);
-    $('#mNo').onclick = () => end(o.input === 'password' ? null : false);
+    $('#mOk').onclick = () => { if (o.read) { const r = o.read(); if (r === undefined) return; end(r); } else end(o.input === 'password' ? $('#mVal').value : true); };
+    $('#mNo').onclick = () => end(o.read || o.input === 'password' ? null : false);
+    if (o.init) o.init();
     $('#modal').classList.add('on');
-    const f = $('#mVal'); if (f) { f.focus(); if (o.input === 'text') f.select(); f.onkeydown = e => { if (e.key === 'Enter' && o.input === 'password') $('#mOk').click(); }; }
+    const f = $('#mVal'); if (f && !o.html) { f.focus(); if (o.input === 'text') f.select(); f.onkeydown = e => { if (e.key === 'Enter' && o.input === 'password') $('#mOk').click(); }; }
   });
 }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2800); }
@@ -429,7 +471,7 @@ function bookView() {
       html += '<div class="card">' + tblWrap('bookTbl', '<tr><th>이름</th><th>출석</th><th>잔액</th>' + weeks.map(w => '<th>' + md(w) + '</th>').join('') + '</tr>',
         ms.map(m => '<tr><th>' + esc(m.name) + (m.role === '교사' ? ' 🧑‍🏫' : '') + '</th><td class="t">' + weeks.filter(w => came(m.id, w)).length + '/8</td><td class="t">' + (bal[m.id] || 0) + '</td>' + weeks.map(w => { const v = wsum(m.id, w); return v || came(m.id, w) ? '<td>' + (came(m.id, w) ? '✓' : '') + (v ? '<small> ' + v + '</small>' : '') + '</td>' : '<td class="z">·</td>'; }).join('') + '</tr>').join(''),
         '<tr><th>출석 인원</th><td></td><td></td>' + weeks.map(w => '<td class="t">' + ms.filter(m => came(m.id, w)).length + '</td>').join('') + '</tr>') +
-        '<p class="muted">✓ = 학생예배 출석, 숫자 = 그 주에 받은 데나리온(십일조 제외)</p>' + csvBtn() + '</div>';
+        '<p class="muted">✓ = 학생예배 출석, 숫자 = 그 주에 받은 달란트(십일조 제외)</p>' + csvBtn() + '</div>';
     }
   } else {
     const weeks = lastWeeks(8), recs = T.att;
@@ -455,6 +497,113 @@ function downloadCsv() {
   a.download = '출석부_' + BOOK.dept + '_' + kst().date + '.csv'; document.body.appendChild(a); a.click(); a.remove();
 }
 
+/* ── 인증 시간 · 위치 · 화면 조각 ── */
+const ICON = { W1: '⛪', W2: '🕊️', W3: '🌤️', B1: '💝', L1: '📖', '예배': '⛪', '모임': '🤝' };
+function hmAdd(hm, n) { const a = hm.split(':').map(Number); let t = Math.max(0, Math.min(a[0] * 60 + a[1] + n, 1439)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
+// 연결된 예배의 인증 창: 시작 N분 전~시작, 끝~끝나고 M분
+function winOf(link) {
+  if (!link) return null;
+  const W = BOOT.win || { before: 10, after: 20 }, n = kst();
+  const rows = (BOOT.times || []).filter(t => t.n === link);
+  if (!rows.length) return null;
+  const slots = [];
+  rows.forEach(t => { slots.push({ d: t.d, a: hmAdd(t.s, -W.before), b: t.s, end: false }); slots.push({ d: t.d, a: t.e, b: hmAdd(t.e, W.after), end: true }); });
+  const open = slots.find(x => x.d === n.dow && n.hm >= x.a && (x.end ? n.hm <= x.b : n.hm < x.b)) || null;
+  const later = slots.filter(x => x.d === n.dow && x.a > n.hm)[0] || null;
+  return { open: open, later: later, txt: slots.map(x => x.d + ' ' + x.a + '~' + x.b).join(' · ') };
+}
+function did(code, date) { return (MY.den.all || []).filter(r => r[1] === code && r[0] === date).length; }
+function didWeek(code) { const w = wk(kst().date); return (MY.den.all || []).filter(r => r[1] === code && wk(r[0]) === w).length; }
+function itemState(it) {
+  const today = kst().date, W = winOf(it.link);
+  if (did(it.code, today) || (it.wmax && didWeek(it.code) >= +it.wmax)) return { k: 'done', t: did(it.code, today) ? '✓ 오늘 했어요' : '✓ 이번 주 다 채웠어요' };
+  if (it.day && it.day !== kst().dow) return { k: 'lock', t: it.day + '요일에 할 수 있어요' };
+  if (W) return W.open ? { k: 'open', t: '지금 인증 가능 · ' + W.open.b + '까지' } : { k: 'lock', t: '🔒 ' + (W.later ? '오늘 ' + W.later.a + '부터' : W.txt) };
+  return { k: '', t: it.wmax ? '이번 주 ' + didWeek(it.code) + '/' + it.wmax + '회' : '오늘 하기' };
+}
+function tileHtml(it) {
+  const st = itemState(it);
+  return '<button class="tile ' + st.k + '" onclick="denPick(\'' + it.code + '\')"><span class="ic">' + (ICON[it.code] || '✨') + '</span><span class="pt">+' + it.pt + '</span>' +
+    '<span class="nm">' + esc(it.name) + '</span><span class="st">' + st.t + (it.gps && BOOT.gps && st.k !== 'done' ? ' · 📍교회에서' : '') + '</span></button>';
+}
+function swState(kind) {
+  const today = kst().date, link = (BOOT.sw || {})[kind], W = winOf(link);
+  if ((MY.attAll || []).some(r => r[0] === today && r[1] === kind)) return { k: 'done', t: '✓ 오늘 했어요' };
+  if (W) return W.open ? { k: 'open', t: '지금 인증 가능 · ' + W.open.b + '까지' } : { k: 'lock', t: '🔒 ' + (W.later ? '오늘 ' + W.later.a + '부터' : W.txt) };
+  return { k: '', t: '오늘 출석하기' };
+}
+function swTileHtml(kind) {
+  const st = swState(kind);
+  return '<button class="tile ' + st.k + '" onclick="checkIn(\'' + kind + '\')"><span class="ic">' + ICON[kind] + '</span><span class="nm">' + kind + ' 출석</span><span class="st">' + st.t + ((BOOT.sw || {}).gps && BOOT.gps && st.k !== 'done' ? ' · 📍교회에서' : '') + '</span></button>';
+}
+// 홈 맨 위: 금화(잔액) + 이번 주 링
+function heroHtml() {
+  const p = MY.profile;
+  if (MY.den) {
+    const w = (MY.den.stats.weeks || []).slice(-1)[0] || { sum: 0 }, pct = Math.min(100, Math.round(Math.max(0, w.sum) / 45 * 100));
+    const bal = MY.den.balance, bands = String(MY.den.bands || '').split(',').map(x => +x.split('-')[0]).filter(x => x > 0).sort((a, b) => a - b);
+    const goal = bands.find(b => b > bal), prev = [0].concat(bands).filter(b => b <= bal).pop();
+    const streak = (() => { let n = 0, wks = lastWeeks(12); if (!(MY.den.all || []).some(r => r[1] === 'W1' && wk(r[0]) === wks[0])) wks = wks.slice(1); for (const x of wks) { if ((MY.den.all || []).some(r => r[1] === 'W1' && wk(r[0]) === x)) n++; else break; } return n; })();
+    return '<div class="hero"><div class="coin" style="--p:' + pct + '"><div><span><small>내 달란트</small><b>' + bal + '</b></span></div></div><div style="flex:1;min-width:0">' +
+      '<h2>' + esc(p.name) + '님</h2><p>이번 주 <b style="color:#fff">' + w.sum + '</b> / 45 모았어요</p>' +
+      (goal ? '<div class="bar"><i style="width:' + Math.round((bal - prev) / (goal - prev) * 100) + '%"></i></div><p>다음 목표 ' + goal + '까지 ' + (goal - bal) + ' 남았어요</p>' : '<p>목표 구간을 모두 넘었어요 🎉</p>') +
+      (streak > 1 ? '<span class="fire">🔥 학생예배 ' + streak + '주 연속</span>' : '') + '</div></div>';
+  }
+  const tot = (MY.attKinds['예배'] || 0) + (MY.attKinds['모임'] || 0);
+  return '<div class="hero"><div class="coin" style="--p:' + (p.status === '새가족' ? Math.min(100, Math.round(MY.attCount / MY.crit * 100)) : 100) + '"><div><span><small>' + (p.outDate ? '전역까지' : '출석') + '</small><b style="font-size:' + (p.outDate ? 26 : 34) + 'px">' + (p.outDate ? dday(p.outDate) : tot) + '</b></span></div></div><div style="flex:1;min-width:0">' +
+    '<h2>' + esc(p.name) + '님</h2><p>' + esc([splitUnit(p.unit).main, p.rank].filter(Boolean).join(' ')) + '</p>' +
+    '<p>예배 <b style="color:#fff">' + MY.attKinds['예배'] + '</b>번 · 모임 <b style="color:#fff">' + MY.attKinds['모임'] + '</b>번 나왔어요</p>' +
+    (p.status === '새가족' ? '<span class="fire">새가족 출석 ' + Math.min(MY.attCount, MY.crit) + '/' + MY.crit + '</span>' : '') + '</div></div>';
+}
+// 홈: 지금 인증할 수 있는 것
+function nowHtml() {
+  if (MY.den) {
+    const open = MY.den.items.filter(it => itemState(it).k === 'open');
+    const qt = MY.den.items.find(it => it.code === 'L1'), qtNeed = qt && !['done', 'lock'].includes(itemState(qt).k);
+    if (open.length) return '<div class="now open"><h3>⏰ 지금 인증할 수 있어요</h3><p>' + open.map(it => esc(it.name)).join(', ') + ' · ' + winOf(open[0].link).open.b + '까지</p><button class="btn acc" onclick="go(\'check\')">인증하러 가기</button></div>';
+    if (qtNeed) return '<div class="now"><h3>📖 오늘 큐티·성경 읽기 했나요?</h3><p>느낀 점이나 읽은 부분을 한 줄 남기면 +' + qt.pt + ' 달란트예요.</p><button class="btn sub" onclick="denPick(\'L1\')">기록하기</button></div>';
+    return '';
+  }
+  const open = ['예배', '모임'].filter(k => swState(k).k === 'open');
+  return open.length ? '<div class="now open"><h3>⏰ 지금 ' + open.join('·') + ' 출석을 인증할 수 있어요</h3><button class="btn acc" onclick="go(\'check\')">출석하러 가기</button></div>' : '';
+}
+function notesCard() {
+  const n = (MY.den.history || []).filter(h => h.memo).slice(0, 5);
+  return n.length ? '<div class="card"><h3>📖 내 큐티·성경 읽기 노트</h3><ul class="list">' + n.map(h => '<li><span class="muted">' + esc(h.date) + '</span>' + '<div class="note">' + esc(h.memo) + '</div></li>').join('') + '</ul></div>' : '';
+}
+function getPos() {
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no('이 휴대폰에서는 위치를 확인할 수 없어요.');
+    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      e => no(e.code === 1 ? '위치 권한을 허용해야 교회 인증이 돼요. 브라우저 설정에서 이 사이트의 위치를 허용해 주세요.' : '위치를 찾지 못했어요. 잠시 뒤 다시 해 주세요.'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
+  });
+}
+function distM(a, b, c, d) { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371000; }
+// 교회 근처인지 확인 (교회 위치가 설정돼 있을 때만). 통과하면 위치를 돌려준다.
+async function needPlace() {
+  if (!BOOT.gps) return null;
+  toast('📍 교회에 있는지 위치를 확인하는 중…');
+  const loc = await getPos();
+  const d = distM(BOOT.gps.lat, BOOT.gps.lng, loc.lat, loc.lng);
+  if (d - Math.min(loc.acc || 0, 150) > BOOT.gps.r) throw '교회에서 ' + Math.round(d) + 'm 떨어져 있어요. 교회에 와서 인증해 주세요 🙂';
+  return loc;
+}
+// 큐티·성경 읽기: 무엇을 했는지 한 줄
+function noteAsk() {
+  let type = '큐티';
+  const ph = { '큐티': '오늘 말씀에서 느낀 점을 적어 주세요', '성경읽기': '읽은 부분을 적어 주세요 (예: 마태복음 5장)' };
+  return ask('📖 오늘 무엇을 했나요?', {
+    html: '<div class="typeseg"><button type="button" data-t="큐티" class="on">큐티 · 느낀 점</button><button type="button" data-t="성경읽기">성경 읽기 · 읽은 곳</button></div><textarea id="mVal" maxlength="500"></textarea>',
+    ok: '기록하고 인증',
+    init: () => {
+      $('#mVal').placeholder = ph[type];
+      document.querySelectorAll('.typeseg button').forEach(b => b.onclick = () => { type = b.dataset.t; document.querySelectorAll('.typeseg button').forEach(x => x.classList.toggle('on', x === b)); $('#mVal').placeholder = ph[type]; $('#mVal').focus(); });
+    },
+    read: () => { const t = $('#mVal').value.trim(); if (t.length < 5) { toast('5자 이상 적어 주세요'); return undefined; } return '[' + type + '] ' + t; }
+  });
+}
+
 /* ── 회원 화면 ── */
 async function memberHome() {
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
@@ -475,7 +624,7 @@ async function showMember(fresh) {
   }
 }
 function memberTabs() {
-  const t = [['home', '🏠', '홈'], ['check', '✅', MY.den ? '데나리온' : '출석']];
+  const t = [['home', '🏠', '홈'], ['check', '✅', MY.den ? '달란트' : '출석']];
   t.push(['pray', '🙏', '기도제목'], ['me', '👤', '내 정보']);
   return t;
 }
@@ -484,33 +633,25 @@ function renderMember() {
   setTabs(memberTabs());
   const p = MY.profile, v = $('#app');
   if (TAB === 'home') {
-    let s = '<div class="stats">' + (MY.attKinds
-      ? '<div class="stat"><b>' + MY.attKinds['예배'] + '</b><span>예배 출석</span></div><div class="stat"><b>' + MY.attKinds['모임'] + '</b><span>모임 출석</span></div>'
-      : '<div class="stat"><b>' + MY.attCount + '</b><span>누적 출석</span></div>');
-    if (MY.den) s += '<div class="stat"><b>' + MY.den.balance + '</b><span>데나리온</span></div>';
-    if (p.dept === '신우회' && p.outDate) s += '<div class="stat"><b style="font-size:17px">' + dday(p.outDate) + '</b><span>전역까지</span></div>';
-    if (p.status === '새가족') s += '<div class="stat"><b>' + Math.min(MY.attCount, MY.crit) + '/' + MY.crit + '</b><span>새가족 출석</span></div>';
-    s += '</div>';
-    v.innerHTML = '<div class="card"><h3>' + esc(p.name) + '님, 반가워요 😊</h3>' + s + '</div>' +
-      (MY.kakao.length ? '<div class="card"><h3>💬 우리 카톡방</h3>' + MY.kakao.map(k => '<a class="kakao" href="' + esc(k.link) + '" target="_blank">💬 ' + esc(k.name) + ' 들어가기</a>').join('') + '</div>' : '') +
-      (MY.den ? statsCard('📈 나의 데나리온', MY.den.stats) + boardCard(MY.den.board, MY.den.bands, p.name) : '') +
+    v.innerHTML = heroHtml() + nowHtml() +
+      '<div class="quick"><button onclick="go(\'check\')"><i>✅</i>' + (MY.den ? '인증하기' : '출석하기') + '</button><button onclick="go(\'check\');setTimeout(()=>{const t=$(\'#myTblCard\');t&&t.scrollIntoView()},50)"><i>📒</i>기록표</button><button onclick="go(\'pray\')"><i>🙏</i>기도제목</button>' +
+      (MY.kakao[0] ? '<a href="' + esc(MY.kakao[0].link) + '" target="_blank"><i>💬</i>카톡방</a>' : '<button onclick="go(\'me\')"><i>👤</i>내 정보</button>') + '</div>' +
+      (MY.kakao.length > 1 ? '<div class="card"><h3>💬 우리 카톡방</h3>' + MY.kakao.map(k => '<a class="kakao" href="' + esc(k.link) + '" target="_blank">💬 ' + esc(k.name) + ' 들어가기</a>').join('') + '</div>' : '') +
+      (MY.den ? statsCard('📈 주별로 모은 달란트', MY.den.stats) + boardCard(MY.den.board, MY.den.bands, p.name) : '') +
       '<div class="card"><h3>📢 공지·광고</h3>' + (MY.notices.length ? MY.notices.map(adHtml).join('') : '<p class="muted">아직 공지가 없어요.</p>') + '</div>';
   }
   if (TAB === 'check') {
-    const today = kst().date;
-    const head = '<div class="warnbox">📵 예배 시간(' + BOOT.times.map(t => t.d + ' ' + t.s + '~' + t.e).join(', ') + ')에는 체크할 수 없어요. 예배 전후에 체크하고, 예배 중엔 휴대폰을 내려놓아요.</div>';
+    const rule = '<p class="muted" style="margin:0 0 10px">예배 인증은 <b>시작 ' + (BOOT.win || {}).before + '분 전부터 시작 전까지</b>, 또는 <b>끝나고 ' + (BOOT.win || {}).after + '분 안</b>에 교회에서만 할 수 있어요. 예배 중에는 휴대폰을 내려놓아요 📵</p>';
     if (MY.den) {
-      v.innerHTML = head + '<div class="card"><h3>오늘 한 것 체크하기</h3><label>날짜</label><input id="dDate" type="date" max="' + today + '" value="' + today + '">' +
-        '<p class="muted" style="margin-top:8px">체크하면 ‘확인 대기’로 올라가고, 선생님이 확인하면 잔액에 들어가요. (대기 ' + MY.den.pending + '건)</p>' +
-        '<div class="items">' + MY.den.items.map(i => '<button class="item" onclick="denPick(\'' + i.code + '\')"><b>+' + i.pt + '</b>' + esc(i.name) + '<br><small>' + [i.day ? i.day + '요일' : '', i.after ? i.after + ' 이후' : '', i.wmax ? '주 ' + i.wmax + '회' : ''].filter(Boolean).join(' · ') + '</small></button>').join('') + '</div>' +
-        '<p class="muted" style="margin-top:10px">앞자리·예배 준비(찬양팀·방송팀)·대표기도·한 주 미션·특별행사는 선생님이 확인해서 넣어 줘요.</p></div>' +
-        '<div class="card"><h3>📒 내 기록표</h3>' + myDenTable() + '</div>' +
+      v.innerHTML = '<div class="card"><h3>오늘 인증하기</h3>' + rule + '<div class="tiles">' + MY.den.items.map(tileHtml).join('') + '</div>' +
+        '<p class="muted" style="margin-top:12px">앞자리·예배 준비(찬양팀·방송팀)·대표기도·한 주 미션·특별행사는 선생님이 확인해서 넣어 줘요. 인증하면 선생님 확인 뒤에 잔액에 들어가요' + (MY.den.pending ? ' (지금 대기 ' + MY.den.pending + '건)' : '') + '.</p></div>' +
+        notesCard() +
+        '<div class="card" id="myTblCard"><h3>📒 내 기록표</h3>' + myDenTable() + '</div>' +
         '<div class="card"><h3>최근 기록</h3>' + histList(MY.den.history.slice(0, 15)) + '</div>';
     } else {
-      v.innerHTML = head + '<div class="card"><h3>출석 체크</h3><label>날짜</label><input id="aDate" type="date" max="' + today + '" value="' + today + '">' +
-        '<div class="row"><button class="btn" onclick="checkIn(\'예배\')">⛪ 예배 출석</button><button class="btn acc" onclick="checkIn(\'모임\')">🤝 모임 출석</button></div>' +
-        (p.status === '새가족' ? '<p class="muted">새가족은 출석 ' + MY.crit + '번이 채워지면 담당 선생님께 연결돼요. (지금 ' + MY.attCount + '번)</p>' : '') + '</div>' +
-        '<div class="card"><h3>📒 내 출석표</h3>' + myAttTable() + '</div>';
+      v.innerHTML = '<div class="card"><h3>오늘 출석하기</h3>' + rule + '<div class="tiles">' + ['예배', '모임'].map(swTileHtml).join('') + '</div>' +
+        (p.status === '새가족' ? '<p class="muted" style="margin-top:10px">새가족은 출석 ' + MY.crit + '번이 채워지면 담당자에게 연결돼요. (지금 ' + MY.attCount + '번)</p>' : '') + '</div>' +
+        '<div class="card" id="myTblCard"><h3>📒 내 출석표</h3>' + myAttTable() + '</div>';
     }
   }
   if (TAB === 'pray') {
@@ -550,11 +691,11 @@ function statsCard(title, st) {
   const cats = Object.entries(st.cats).filter(c => c[0] !== '십일조' && c[1] > 0).sort((a, b) => b[1] - a[1]);
   const cmax = Math.max(1, ...cats.map(c => c[1]));
   const tithe = st.cats['십일조'] || 0;
-  return '<div class="card"><h3>' + title + '</h3><p class="muted">주별로 받은 데나리온이에요 (한 주 최대 45 + 특별행사). 주황색이 이번 주예요.</p>' +
+  return '<div class="card"><h3>' + title + '</h3><p class="muted">주별로 받은 달란트가에요 (한 주 최대 45 + 특별행사). 주황색이 이번 주예요.</p>' +
     '<div class="chart">' + w.map((x, i) => '<div class="col"><span class="n">' + (x.sum || '') + '</span><div class="b' + (i === w.length - 1 ? ' now' : '') + '" style="height:' + (Math.max(0, x.sum) / max * 100) + '%"></div></div>').join('') + '</div>' +
     '<div class="xl">' + w.map(x => '<span>' + x.start.slice(5).replace('-', '/') + '</span>').join('') + '</div>' +
     (cats.length ? '<h3 style="margin-top:14px">어디서 모았을까?</h3>' + cats.map(c => '<div class="cat"><span class="t">' + esc(c[0]) + '</span><span class="g"><i style="width:' + (c[1] / cmax * 100) + '%"></i></span><b>' + c[1] + '</b></div>').join('') : '') +
-    (tithe ? '<p class="muted">드린 십일조 합계 ' + (-tithe) + ' 데나리온 🙏</p>' : '') + '</div>';
+    (tithe ? '<p class="muted">드린 십일조 합계 ' + (-tithe) + ' 달란트 🙏</p>' : '') + '</div>';
 }
 function boardCard(board, bands, me) {
   if (!board || !board.length) return '';
@@ -565,11 +706,11 @@ function boardCard(board, bands, me) {
     '<div class="bar"' + (ADMIN && b.id ? ' style="cursor:pointer" onclick="showStats(\'' + b.id + '\')"' : '') + '>' + bs.map((x, i) => '<div class="band" style="left:' + (x[0] / max * 100) + '%;width:' + ((x[1] - x[0]) / max * 100) + '%;background:' + colors[i % 3] + '"></div>').join('') +
     '<div class="fill" style="width:' + Math.max(0, b.bal) / max * 100 + '%;' + (b.name === me ? 'background:#f2c58f' : '') + '"></div>' +
     '<span class="lbl">' + esc(b.name) + (b.role === '교사' ? ' 🧑‍🏫' : '') + '</span><span class="val">' + b.bal + '</span></div>').join('');
-  return '<div class="card board"><h3>💰 데나리온 은행</h3>' + rows + '<p class="muted">' + (ADMIN ? '이름을 누르면 그 사람의 주별 그래프가 나와요. ' : '친구들 것은 잔액만 보여요. 자세한 기록은 본인과 선생님만 봐요. ') + '색 띠는 목표 구간이고, 매달 한 번 잔액의 10%를 십일조로 드려요.</p></div>';
+  return '<div class="card board"><h3>💰 달란트 은행</h3>' + rows + '<p class="muted">' + (ADMIN ? '이름을 누르면 그 사람의 주별 그래프가 나와요. ' : '친구들 것은 잔액만 보여요. 자세한 기록은 본인과 선생님만 봐요. ') + '색 띠는 목표 구간이고, 매달 한 번 잔액의 10%를 십일조로 드려요.</p></div>';
 }
 function histList(h) {
   if (!h.length) return '<p class="muted">아직 기록이 없어요.</p>';
-  return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + '</li>').join('') + '</ul>';
+  return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + '</li>').join('') + '</ul>';
 }
 // 화면은 누르자마자 바꾸고, 저장은 뒤에서 한다. 실패하면 원래대로 되돌리고 알려 준다.
 function softRender() { if (VIEW === 'member' && ['home', 'check'].includes(TAB)) renderMember(); }
@@ -579,24 +720,32 @@ function sendLater(fn, args, snap) {
 }
 async function denPick(code) {
   if (worship()) return lockCheck();
-  const it = MY.den.items.find(i => i.code === code), d = $('#dDate').value;
-  if (MY.den.history.some(h => h.date === d && h.item === it.name && h.status !== '반려')) return toast('그날 ' + it.name + '은(는) 이미 체크했어요.');
-  if (!await ask(d + '\n' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
+  const it = MY.den.items.find(i => i.code === code), st = itemState(it), d = kst().date;
+  if (st.k === 'done') return toast(st.t.replace('✓ ', ''));
+  if (st.k === 'lock') return toast(it.name + ' 인증 시간: ' + (winOf(it.link) ? winOf(it.link).txt : st.t));
+  let memo = '';
+  if (it.note) { memo = await noteAsk(); if (!memo) return; }
+  else if (!await ask(it.name + ' (+' + it.pt + ') 인증할까요?')) return;
+  let loc = null;
+  if (it.gps) { try { loc = await needPlace(); } catch (e) { return toast(e); } }
   const snap = JSON.stringify(MY);
-  MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인' }); MY.den.pending++;
+  MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인', memo: memo }); MY.den.pending++;
   (MY.den.all = MY.den.all || []).push([d, code, it.pt, 0]);
-  toast('체크했어요! 선생님 확인 후 들어가요 ✨'); renderMember();
-  sendLater('apiDen', [SES.id, SES.pin, code, d], snap);
+  toast('인증했어요! 선생님 확인 뒤 달란트가 들어가요 ✨'); renderMember();
+  sendLater('apiDen', [SES.id, SES.pin, code, d, memo, loc], snap);
 }
 async function checkIn(kind) {
   if (worship()) return lockCheck();
-  const d = $('#aDate').value;
-  if (MY.attendance.some(a => a.date === d && a.kind === kind && a.status !== '반려')) return toast('이 날짜 ' + kind + ' 출석은 이미 체크했어요.');
+  const st = swState(kind), d = kst().date;
+  if (st.k === 'done') return toast('오늘 ' + kind + ' 출석은 이미 했어요');
+  if (st.k === 'lock') return toast(kind + ' 출석 인증 시간: ' + winOf(BOOT.sw[kind]).txt);
+  let loc = null;
+  if ((BOOT.sw || {}).gps) { try { loc = await needPlace(); } catch (e) { return toast(e); } }
   const snap = JSON.stringify(MY);
   MY.attendance.unshift({ date: d, status: '대기', kind: kind });
   (MY.attAll = MY.attAll || []).push([d, kind, 0]);
-  toast(kind + ' 출석 체크했어요 🙌'); renderMember();
-  sendLater('apiCheckIn', [SES.id, SES.pin, d, kind], snap);
+  toast(kind + ' 출석 인증했어요 🙌'); renderMember();
+  sendLater('apiCheckIn', [SES.id, SES.pin, d, kind, loc], snap);
 }
 async function addPray() {
   try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); renderMember(); }
@@ -661,7 +810,7 @@ function sinwooSummary() {
 function renderAdmin() {
   const pend = AD.pendAtt.length + AD.pendDen.length;
   const tabs = [['home', '📋', '확인' + (pend ? '(' + pend + ')' : '')], ['book', '📊', '출석부']];
-  if (AD.items.length) tabs.push(['den', '💰', '데나리온']);
+  if (AD.items.length) tabs.push(['den', '💰', '달란트']);
   tabs.push(['notice', '📢', '공지'], ['pray', '🙏', '기도'], ['mem', '👥', '회원']);
   if (TAB === 'den' && !AD.items.length) TAB = 'home';
   setTabs(tabs);
@@ -670,9 +819,10 @@ function renderAdmin() {
     v.innerHTML =
       (AD.settle.length ? '<div class="card" style="border-color:var(--accent)"><h3>🎉 출석 ' + AD.crit + '회 채운 새가족</h3><ul class="list">' + AD.settle.map(m => '<li><b>' + esc(m.name) + '</b> <span class="muted">' + esc(m.dept) + ' · 출석 ' + m.att + '회 · 등록 ' + esc(m.reg) + (m.unit ? ' · ' + esc(m.unit) + ' ' + esc(m.rank) : '') + '</span><div class="row" style="margin-top:6px"><button class="btn sm acc" onclick="setStatus(\'' + m.id + '\',\'인계완료\')">담당자에게 넘김</button><button class="btn sm sub" onclick="setStatus(\'' + m.id + '\',\'정착\')">정착으로 표시</button></div></li>').join('') + '</ul></div>' : '') +
       pendCard('출석 확인 대기', 'att', AD.pendAtt, r => esc(r.name) + ' <span class="tag">' + esc(r.kind) + '</span><span class="muted">' + esc(r.dept) + ' · ' + esc(r.date) + '</span>') +
-      pendCard('데나리온 확인 대기', 'den', AD.pendDen, r => esc(r.name) + ' · ' + esc(r.item) + ' <b>+' + r.pt + '</b> <span class="muted">' + esc(r.date) + '</span>') +
+      pendCard('달란트 확인 대기', 'den', AD.pendDen, r => esc(r.name) + ' · ' + esc(r.item) + ' <b>+' + r.pt + '</b> <span class="muted">' + esc(r.date) + '</span>' + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '')) +
       AD.links.map((l, i) => '<div class="card"><h3>📱 ' + esc(l.label) + ' · 오늘의 출석 QR</h3>' + (l.token ? '<div id="qrbox' + i + '" style="display:flex;justify-content:center;padding:10px;background:#fff"></div><p class="muted">교회 입구 태블릿이나 휴대폰에 띄워 두세요. 매일 바뀌어서 집에서는 못 찍어요. QR로 들어온 출석은 바로 승인돼요. (예배 전이나 끝난 뒤에 찍기)</p><div class="row"><button class="btn sm" onclick="qrBig(' + i + ')">크게 띄우기</button><button class="btn sm sub" onclick="copyText(spaceLink(AD.links[' + i + '].space))">' + esc(l.label) + ' 회원용 링크 복사</button></div>' : '<p class="muted">QR을 만들지 못했어요.</p>') + '</div>').join('') +
       '<div class="card"><h3>최근 출석 기록</h3>' + (AD.recentAtt.length ? '<ul class="list">' + AD.recentAtt.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.dept) + '</span> <span class="tag">' + esc(r.kind) + '</span>' + stTag(r.status) + (r.by === 'QR' ? ' <span class="tag">QR</span>' : '') + (r.status === '승인' ? ' <button class="btn sm sub" onclick="decide(\'att\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+    if (AD.scope.super) v.insertAdjacentHTML('beforeend', churchCard());
     if (!AD.scope.limited) v.insertAdjacentHTML('beforeend', '<div class="card"><h3>🔄 시트 새로 읽기</h3><p class="muted">앱이 빨라지도록 시트 내용을 서버에 저장해 두고 써요. 구글시트를 손으로 직접 고쳤을 때만 눌러 주세요.</p><button class="btn sub" onclick="clearCacheNow()">시트 새로 읽기</button></div>');
     AD.links.forEach((l, i) => { if (l.token) drawQr($('#qrbox' + i), qrLink(l), 180); });
   }
@@ -687,7 +837,7 @@ function renderAdmin() {
       '<button class="btn" onclick="adminDen()">넣기</button></div>' +
       (AD.scope.limited ? '' : '<div class="card"><h3>💸 이번 달 십일조</h3><p class="muted">초중고등부 모두의 잔액에서 10%(소수점 버림)를 한 번에 빼요. 한 달에 한 번만 돼요.' + (AD.lastTithe ? ' 마지막 처리: ' + esc(AD.lastTithe) : '') + '</p><button class="btn acc" onclick="tithe()">십일조 처리하기</button></div>') +
       boardCard(AD.board, AD.bands, '') +
-      '<div class="card"><h3>최근 기록</h3>' + (AD.recentDen.length ? '<ul class="list">' + AD.recentDen.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> ' + esc(r.item) + ' <b>' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.status === '승인' && r.by !== '자동' ? ' <button class="btn sm sub" onclick="decide(\'den\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+      '<div class="card"><h3>최근 기록</h3>' + (AD.recentDen.length ? '<ul class="list">' + AD.recentDen.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> ' + esc(r.item) + ' <b>' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + (r.status === '승인' && r.by !== '자동' ? ' <button class="btn sm sub" onclick="decide(\'den\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
   }
   if (TAB === 'notice') {
     v.innerHTML = '<div class="card"><h3>공지·광고 올리기</h3><label>대상</label><select id="nDept">' + AD.scope.targets.map(d => '<option>' + esc(d) + '</option>').join('') + '</select><p class="muted">신우회와 초중고등부 공지는 서로 안 보여요.</p>' +
@@ -741,6 +891,28 @@ async function showStats(id) {
       '<div class="card"><h3>' + esc(r.name) + ' 최근 기록</h3>' + histList(r.history) + '<button class="btn sub" onclick="$(\'#stuStats\').innerHTML=\'\'">닫기</button></div>';
     window.scrollTo(0, 0);
   } catch (e) { toast(e); }
+}
+function churchCard() {
+  const c = AD.church || {}, set = c.lat && c.lng;
+  return '<div class="card"><h3>📍 교회 위치 (GPS 인증)</h3>' +
+    (set ? '<p>설정돼 있어요. 교회에서 <b>' + esc(c.radius) + 'm</b> 안에서만 예배 인증이 돼요.</p>'
+         : '<p class="muted">아직 교회 위치가 없어요. 지금은 위치 확인 없이 인증돼요. 교회 안에서 아래 버튼을 한 번 눌러 주세요.</p>') +
+    '<label>허용 반경 (m)</label><input id="cRad" type="number" inputmode="numeric" value="' + esc(c.radius || 300) + '">' +
+    '<button class="btn" onclick="saveChurch()">지금 내 위치를 교회 위치로 저장</button>' +
+    (set ? '<button class="btn sub" onclick="clearChurch()">위치 확인 끄기</button>' : '') + '</div>';
+}
+async function saveChurch() {
+  try {
+    toast('📍 위치를 확인하는 중…');
+    const loc = await getPos();
+    if (loc.acc > 100 && !await ask('위치 정확도가 ' + Math.round(loc.acc) + 'm라 조금 부정확해요. 그래도 저장할까요?\n(창가나 밖에서 다시 하면 더 정확해요)')) return;
+    await call('apiSetChurch', ADMIN, loc.lat, loc.lng, $('#cRad').value);
+    toast('교회 위치를 저장했어요'); renderAdmin();
+  } catch (e) { toast(e); }
+}
+async function clearChurch() {
+  if (!await ask('위치 확인을 끌까요? 어디서든 인증할 수 있게 돼요.')) return;
+  try { await call('apiSetChurch', ADMIN, '', '', ''); toast('위치 확인을 껐어요'); renderAdmin(); } catch (e) { toast(e); }
 }
 async function clearCacheNow() { try { await call('apiClearCache', ADMIN); toast('시트를 새로 읽었어요'); renderAdmin(); } catch (e) { toast(e); } }
 async function adminDen() {
