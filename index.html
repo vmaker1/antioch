@@ -44,7 +44,7 @@
   .item b{display:block;font-size:20px;color:var(--accent)}
   .item small{color:var(--sub)}
   nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:6}
-  nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:12px;color:var(--sub);font-family:inherit}
+  nav.tabs button{flex:1;border:0;background:none;padding:10px 0 12px;font-size:11px;color:var(--sub);font-family:inherit}
   nav.tabs button i{display:block;font-style:normal;font-size:19px}
   nav.tabs button.on{color:var(--main);font-weight:700}
   .board .bar{position:relative;height:26px;background:#f3f5f9;border-radius:8px;margin:6px 0;overflow:hidden}
@@ -73,6 +73,17 @@
   #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
   #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
   #qrbig.on{display:flex}
+  .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:8px -4px;border:1px solid var(--line);border-radius:10px}
+  .tbl table{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%;white-space:nowrap}
+  .tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center}
+  .tbl thead th{background:#eef1f5;color:var(--main);font-weight:700;position:sticky;top:0}
+  .tbl tbody th,.tbl tfoot th,.tbl thead th:first-child{position:sticky;left:0;background:#fff;text-align:left;z-index:1;box-shadow:1px 0 0 var(--line)}
+  .tbl thead th:first-child{background:#eef1f5;z-index:2}
+  .tbl td.z{color:#c9ced6}
+  .tbl td.p{color:var(--wait);background:#fff7e8;font-weight:700}
+  .tbl td.t{font-weight:800;color:var(--main)}
+  .tbl tfoot th,.tbl tfoot td{background:#f7f8fa;border-bottom:0}
+  .tbl small{color:var(--sub)}
   #modal{position:fixed;inset:0;background:rgba(15,25,40,.55);z-index:80;display:none;align-items:center;justify-content:center;padding:24px}
   #modal.on{display:flex}
   #modal .box{position:relative}
@@ -345,6 +356,105 @@ function readSoldier(p) {
 }
 function age(b) { if (!b) return ''; const t = kst().date; let a = +t.slice(0, 4) - +b.slice(0, 4); if (t.slice(5) < b.slice(5)) a--; return isNaN(a) ? '' : '만 ' + a + '세'; }
 
+/* ── 기록표 (학생 본인 / 선생님 출석부) ── */
+const SHORT = { W1: '학생예배', W2: '대예배', W3: '오후예배', B1: '헌금준비', L1: '큐티', L2: '미션', T1: '앞자리', T2: '예배준비', T6: '방송', T3: '대표기도', T4: '졸음', T5: '특별', TITHE: '십일조' };
+const CODE_ORDER = ['W1', 'W2', 'W3', 'B1', 'L1', 'L2', 'T1', 'T2', 'T6', 'T3', 'T4', 'T5', 'TITHE'];
+function sname(c, names) { return SHORT[c] || (names && names[c]) || c; }
+function wk(d) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() - t.getUTCDay()); return t.toISOString().slice(0, 10); }
+function addD(d, n) { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+function md(d) { return +d.slice(5, 7) + '/' + +d.slice(8); }
+function lastWeeks(n) { const w = wk(kst().date), out = []; for (let i = 0; i < n; i++) out.push(addD(w, -7 * i)); return out; }
+function cell(v, pend, fmt) {
+  if (!v && !pend) return '<td class="z">·</td>';
+  return '<td class="' + (pend ? 'p' : '') + '">' + (fmt ? fmt(v) : (v > 0 ? v : v)) + '</td>';
+}
+function tblWrap(id, head, body, foot) {
+  return '<div class="tbl"><table id="' + id + '"><thead>' + head + '</thead><tbody>' + body + '</tbody>' + (foot ? '<tfoot>' + foot + '</tfoot>' : '') + '</table></div>';
+}
+// 학생 본인: 주별 × 항목
+function myDenTable() {
+  const all = MY.den.all || [], names = MY.den.names || {};
+  if (!all.length) return '<p class="muted">아직 기록이 없어요.</p>';
+  const codes = CODE_ORDER.filter(c => all.some(r => r[1] === c)).concat([...new Set(all.map(r => r[1]))].filter(c => !CODE_ORDER.includes(c)));
+  const weeks = [...new Set(all.map(r => wk(r[0])).concat([wk(kst().date)]))].sort().reverse();
+  const sum = (w, c) => all.filter(r => wk(r[0]) === w && r[1] === c).reduce((a, r) => a + r[2], 0);
+  const pend = (w, c) => all.some(r => wk(r[0]) === w && r[1] === c && !r[3]);
+  const head = '<tr><th>주(주일)</th><th>합계</th>' + codes.map(c => '<th>' + sname(c, names) + '</th>').join('') + '</tr>';
+  const body = weeks.map(w => '<tr><th>' + md(w) + '</th><td class="t">' + codes.reduce((a, c) => a + sum(w, c), 0) + '</td>' + codes.map(c => cell(sum(w, c), pend(w, c))).join('') + '</tr>').join('');
+  const foot = '<tr><th>전체</th><td class="t">' + all.reduce((a, r) => a + r[2], 0) + '</td>' + codes.map(c => '<td class="t">' + all.filter(r => r[1] === c).reduce((a, r) => a + r[2], 0) + '</td>').join('') + '</tr>';
+  return tblWrap('myTbl', head, body, foot) + '<p class="muted">주황색 숫자는 선생님 확인을 기다리는 중이에요. 한 주는 주일부터 토요일까지예요.</p>';
+}
+// 신우회 본인: 주별 예배·모임
+function myAttTable() {
+  const all = MY.attAll || [];
+  if (!all.length) return '<p class="muted">아직 기록이 없어요.</p>';
+  const weeks = [...new Set(all.map(r => wk(r[0])).concat([wk(kst().date)]))].sort().reverse();
+  const mark = (w, k) => { const x = all.filter(r => wk(r[0]) === w && r[1] === k); return x.length ? '<td class="' + (x.every(r => !r[2]) ? 'p' : '') + '">✓ ' + x.map(r => md(r[0])).join(',') + '</td>' : '<td class="z">·</td>'; };
+  const head = '<tr><th>주(주일)</th><th>⛪ 예배</th><th>🤝 모임</th></tr>';
+  const body = weeks.map(w => '<tr><th>' + md(w) + '</th>' + mark(w, '예배') + mark(w, '모임') + '</tr>').join('');
+  const foot = '<tr><th>합계</th><td class="t">' + all.filter(r => r[1] === '예배').length + '</td><td class="t">' + all.filter(r => r[1] === '모임').length + '</td></tr>';
+  return tblWrap('myTbl', head, body, foot) + '<p class="muted">주황색은 선생님 확인을 기다리는 중이에요.</p>';
+}
+// 선생님 출석부
+let BOOK = { dept: '', mode: 'week', w: '' };
+function bookView() {
+  const depts = AD.scope.depts;
+  if (!BOOK.dept || !depts.includes(BOOK.dept)) BOOK.dept = depts.includes('초중고등부') ? '초중고등부' : depts[0];
+  if (!BOOK.w) BOOK.w = wk(kst().date);
+  const T = AD.table, names = T.names || {};
+  const ms = AD.members.filter(m => m.dept === BOOK.dept && m.status !== '비활성')
+    .sort((a, b) => (a.role === '교사') - (b.role === '교사') || (a.name < b.name ? -1 : 1));
+  let html = (depts.length > 1 ? '<div class="seg">' + depts.map(d => '<button class="' + (d === BOOK.dept ? 'on' : '') + '" onclick="BOOK.dept=\'' + d + '\';renderAdmin()">' + d + '</button>').join('') + '</div>' : '');
+  if (BOOK.dept === '초중고등부') {
+    html += '<div class="seg"><button class="' + (BOOK.mode === 'week' ? 'on' : '') + '" onclick="BOOK.mode=\'week\';renderAdmin()">한 주 자세히</button><button class="' + (BOOK.mode === 'sum' ? 'on' : '') + '" onclick="BOOK.mode=\'sum\';renderAdmin()">8주 한눈에</button></div>';
+    const bal = {}; (AD.board || []).forEach(b => bal[b.id] = b.bal);
+    const recs = T.den;
+    if (BOOK.mode === 'week') {
+      const inW = r => wk(r[1]) === BOOK.w;
+      const codes = CODE_ORDER.filter(c => c !== 'TITHE' && (AD.items.some(i => i.code === c) || recs.some(r => inW(r) && r[2] === c)));
+      const sum = (id, c) => recs.filter(r => r[0] === id && r[2] === c && inW(r)).reduce((a, r) => a + r[3], 0);
+      const pend = (id, c) => recs.some(r => r[0] === id && r[2] === c && inW(r) && !r[4]);
+      const canNext = BOOK.w < wk(kst().date), canPrev = BOOK.w > T.from;
+      html += '<div class="card"><div class="row" style="align-items:center"><button class="btn sm sub" ' + (canPrev ? '' : 'disabled') + ' onclick="BOOK.w=addD(BOOK.w,-7);renderAdmin()">◀ 지난주</button>' +
+        '<b style="text-align:center">' + md(BOOK.w) + ' ~ ' + md(addD(BOOK.w, 6)) + '</b><button class="btn sm sub" ' + (canNext ? '' : 'disabled') + ' onclick="BOOK.w=addD(BOOK.w,7);renderAdmin()">다음주 ▶</button></div>' +
+        tblWrap('bookTbl', '<tr><th>이름</th><th>주 합계</th><th>잔액</th>' + codes.map(c => '<th>' + sname(c, names) + '</th>').join('') + '</tr>',
+          ms.map(m => '<tr><th>' + esc(m.name) + (m.role === '교사' ? ' 🧑‍🏫' : '') + '</th><td class="t">' + codes.reduce((a, c) => a + sum(m.id, c), 0) + '</td><td class="t">' + (bal[m.id] || 0) + '</td>' +
+            codes.map(c => cell(sum(m.id, c), pend(m.id, c))).join('') + '</tr>').join(''),
+          '<tr><th>출석 인원</th><td></td><td></td>' + codes.map(c => '<td class="t">' + (c === 'W1' ? ms.filter(m => sum(m.id, 'W1') || pend(m.id, 'W1')).length + '명' : '') + '</td>').join('') + '</tr>') +
+        '<p class="muted">주황색은 아직 확인 대기예요. 표가 넓으면 옆으로 밀어서 보세요.</p>' + csvBtn() + '</div>';
+    } else {
+      const weeks = lastWeeks(8);   // 최근 주가 왼쪽
+      const wsum = (id, w) => recs.filter(r => r[0] === id && r[2] !== 'TITHE' && wk(r[1]) === w).reduce((a, r) => a + r[3], 0);
+      const came = (id, w) => recs.some(r => r[0] === id && r[2] === 'W1' && wk(r[1]) === w);
+      html += '<div class="card">' + tblWrap('bookTbl', '<tr><th>이름</th><th>출석</th><th>잔액</th>' + weeks.map(w => '<th>' + md(w) + '</th>').join('') + '</tr>',
+        ms.map(m => '<tr><th>' + esc(m.name) + (m.role === '교사' ? ' 🧑‍🏫' : '') + '</th><td class="t">' + weeks.filter(w => came(m.id, w)).length + '/8</td><td class="t">' + (bal[m.id] || 0) + '</td>' + weeks.map(w => { const v = wsum(m.id, w); return v || came(m.id, w) ? '<td>' + (came(m.id, w) ? '✓' : '') + (v ? '<small> ' + v + '</small>' : '') + '</td>' : '<td class="z">·</td>'; }).join('') + '</tr>').join(''),
+        '<tr><th>출석 인원</th><td></td><td></td>' + weeks.map(w => '<td class="t">' + ms.filter(m => came(m.id, w)).length + '</td>').join('') + '</tr>') +
+        '<p class="muted">✓ = 학생예배 출석, 숫자 = 그 주에 받은 데나리온(십일조 제외)</p>' + csvBtn() + '</div>';
+    }
+  } else {
+    const weeks = lastWeeks(8), recs = T.att;
+    const has = (id, w, k) => recs.filter(r => r[0] === id && r[2] === k && wk(r[1]) === w);
+    html += '<div class="card"><h3>최근 8주 출석부</h3>' + tblWrap('bookTbl', '<tr><th>이름</th><th>예배</th><th>모임</th>' + weeks.map(w => '<th>' + md(w) + '</th>').join('') + '</tr>',
+      ms.map(m => '<tr><th>' + esc(m.name) + '<br><small class="muted">' + esc(splitUnit(m.unit).main) + ' ' + esc(m.rank) + '</small></th><td class="t">' + m.attW + '</td><td class="t">' + m.attM + '</td>' + weeks.map(w => {
+        const a = has(m.id, w, '예배'), b = has(m.id, w, '모임');
+        if (!a.length && !b.length) return '<td class="z">·</td>';
+        const p = a.concat(b).every(r => !r[4]);
+        return '<td class="' + (p ? 'p' : '') + '">' + (a.length ? '예' : '') + (a.length && b.length ? '·' : '') + (b.length ? '모' : '') + '</td>';
+      }).join('') + '</tr>').join(''),
+      '<tr><th>나온 사람</th><td></td><td></td>' + weeks.map(w => '<td class="t">' + ms.filter(m => recs.some(r => r[0] === m.id && wk(r[1]) === w)).length + '</td>').join('') + '</tr>') +
+      '<p class="muted">예 = 예배, 모 = 모임, 주황색은 확인 대기. 이름 옆 숫자는 지금까지 전체 횟수예요.</p>' + csvBtn() + '</div>';
+  }
+  return html;
+}
+function csvBtn() { return '<button class="btn sub" onclick="downloadCsv()">📥 엑셀로 내려받기</button>'; }
+function downloadCsv() {
+  const t = $('#bookTbl'); if (!t) return;
+  const rows = [...t.querySelectorAll('tr')].map(tr => [...tr.children].map(c => '"' + c.innerText.replace(/\n/g, ' ').replace(/"/g, '""').replace(/^·$/, '') + '"').join(','));
+  const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = '출석부_' + BOOK.dept + '_' + kst().date + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+
 /* ── 회원 화면 ── */
 async function memberHome() {
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
@@ -394,12 +504,13 @@ function renderMember() {
         '<p class="muted" style="margin-top:8px">체크하면 ‘확인 대기’로 올라가고, 선생님이 확인하면 잔액에 들어가요. (대기 ' + MY.den.pending + '건)</p>' +
         '<div class="items">' + MY.den.items.map(i => '<button class="item" onclick="denPick(\'' + i.code + '\')"><b>+' + i.pt + '</b>' + esc(i.name) + '<br><small>' + [i.day ? i.day + '요일' : '', i.after ? i.after + ' 이후' : '', i.wmax ? '주 ' + i.wmax + '회' : ''].filter(Boolean).join(' · ') + '</small></button>').join('') + '</div>' +
         '<p class="muted" style="margin-top:10px">앞자리·예배 준비(찬양팀·방송팀)·대표기도·한 주 미션·특별행사는 선생님이 확인해서 넣어 줘요.</p></div>' +
-        '<div class="card"><h3>내 데나리온 기록</h3>' + histList(MY.den.history) + '</div>';
+        '<div class="card"><h3>📒 내 기록표</h3>' + myDenTable() + '</div>' +
+        '<div class="card"><h3>최근 기록</h3>' + histList(MY.den.history.slice(0, 15)) + '</div>';
     } else {
       v.innerHTML = head + '<div class="card"><h3>출석 체크</h3><label>날짜</label><input id="aDate" type="date" max="' + today + '" value="' + today + '">' +
         '<div class="row"><button class="btn" onclick="checkIn(\'예배\')">⛪ 예배 출석</button><button class="btn acc" onclick="checkIn(\'모임\')">🤝 모임 출석</button></div>' +
         (p.status === '새가족' ? '<p class="muted">새가족은 출석 ' + MY.crit + '번이 채워지면 담당 선생님께 연결돼요. (지금 ' + MY.attCount + '번)</p>' : '') + '</div>' +
-        '<div class="card"><h3>내 출석 기록</h3>' + (MY.attendance.length ? '<ul class="list">' + MY.attendance.map(a => '<li>' + esc(a.date) + ' ' + (a.kind ? '<span class="tag">' + esc(a.kind) + '</span>' : '') + stTag(a.status) + '</li>').join('') + '</ul>' : '<p class="muted">아직 기록이 없어요.</p>') + '</div>';
+        '<div class="card"><h3>📒 내 출석표</h3>' + myAttTable() + '</div>';
     }
   }
   if (TAB === 'pray') {
@@ -473,6 +584,7 @@ async function denPick(code) {
   if (!await ask(d + '\n' + it.name + ' (+' + it.pt + ') 체크할까요?')) return;
   const snap = JSON.stringify(MY);
   MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인' }); MY.den.pending++;
+  (MY.den.all = MY.den.all || []).push([d, code, it.pt, 0]);
   toast('체크했어요! 선생님 확인 후 들어가요 ✨'); renderMember();
   sendLater('apiDen', [SES.id, SES.pin, code, d], snap);
 }
@@ -482,6 +594,7 @@ async function checkIn(kind) {
   if (MY.attendance.some(a => a.date === d && a.kind === kind && a.status !== '반려')) return toast('이 날짜 ' + kind + ' 출석은 이미 체크했어요.');
   const snap = JSON.stringify(MY);
   MY.attendance.unshift({ date: d, status: '대기', kind: kind });
+  (MY.attAll = MY.attAll || []).push([d, kind, 0]);
   toast(kind + ' 출석 체크했어요 🙌'); renderMember();
   sendLater('apiCheckIn', [SES.id, SES.pin, d, kind], snap);
 }
@@ -514,7 +627,7 @@ async function adminHome() {
   catch (e) { toast(e); ADMIN = null; store('adm', null); loginView(); throw e; }
   $('#who').textContent = AD.scope.label;
   $('#logout').classList.remove('hide');
-  if (!['home', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
+  if (!['home', 'book', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
   renderAdmin(); lockCheck();
 }
 function reloadAdmin() { renderAdmin(); }   // 처리 결과와 함께 최신 관리자 데이터가 와 있음
@@ -547,7 +660,7 @@ function sinwooSummary() {
 }
 function renderAdmin() {
   const pend = AD.pendAtt.length + AD.pendDen.length;
-  const tabs = [['home', '📋', '확인' + (pend ? '(' + pend + ')' : '')]];
+  const tabs = [['home', '📋', '확인' + (pend ? '(' + pend + ')' : '')], ['book', '📊', '출석부']];
   if (AD.items.length) tabs.push(['den', '💰', '데나리온']);
   tabs.push(['notice', '📢', '공지'], ['pray', '🙏', '기도'], ['mem', '👥', '회원']);
   if (TAB === 'den' && !AD.items.length) TAB = 'home';
@@ -588,6 +701,7 @@ function renderAdmin() {
       '<label>링크</label><input id="kLink" placeholder="https://open.kakao.com/..."><button class="btn" onclick="addKakao()">카톡방 추가</button></div>') +
       '<div class="card"><h3>올린 공지</h3>' + (AD.notices.length ? '<ul class="list">' + AD.notices.map(n => '<li><span class="tag">' + esc(n.dept) + '</span>' + (n.pub ? '<span class="tag acc">첫 화면</span>' : '') + '<b>' + esc(n.title) + '</b> <span class="muted">' + esc(n.date) + '</span>' + (n.show ? '' : ' <span class="tag no">내림</span>') + '<div style="white-space:pre-wrap" class="muted">' + esc(n.body) + '</div>' + (n.link ? '<div class="muted">🔗 ' + esc(n.link) + '</div>' : '') + '<div class="row" style="margin-top:6px"><button class="btn sm sub" onclick="noticeShow(\'' + n.id + '\',' + (n.show ? 'false' : '\'Y\'') + ')">' + (n.show ? '내리기' : '다시 올리기') + '</button><button class="btn sm sub" onclick="shareAd(AD.notices.find(x=>x.id===\'' + n.id + '\'))">카톡용 복사</button></div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
+  if (TAB === 'book') v.innerHTML = bookView();
   if (TAB === 'pray') {
     v.innerHTML = '<div class="card"><h3>기도제목 · 고민</h3><p class="muted">‘선생님만’ 표시는 본인이 비공개로 올린 거예요. 따로 나누지 말아 주세요.</p>' + (AD.prays.length ? '<ul class="list">' + AD.prays.map(p => '<li><span class="tag">' + esc(p.dept) + '</span><b>' + esc(p.name) + '</b> <span class="muted">' + esc(p.date) + '</span> ' + (p.pub ? '' : '<span class="tag wait">선생님만</span>') + '<div style="white-space:pre-wrap">' + esc(p.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }

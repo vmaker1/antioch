@@ -436,10 +436,22 @@ function apiMy(id, pin) {
         .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), day: i['가능요일'], after: pad_(i['이후시각']), wmax: i['주최대'] }; }),
       board: board_(rows_(S.MEM), all).map(function (b) { return { name: b.name, role: b.role, bal: b.bal }; }),
       bands: st['목표구간'] || '',
-      stats: stats_(den)
+      stats: stats_(den),
+      // 내 기록표용: [날짜, 코드, 점수, 상태(1 승인 / 0 대기)] — 반려는 뺌
+      all: den.filter(function (r) { return r['상태'] !== '반려'; })
+        .map(function (r) { return [r['날짜'], r['코드'], Number(r['점수']) || 0, r['상태'] === '승인' ? 1 : 0]; }),
+      names: itemNames_()
     };
+  } else {
+    out.attAll = att.filter(function (r) { return r['상태'] !== '반려'; })
+      .map(function (r) { return [r['날짜'], r['종류'] || '예배', r['상태'] === '승인' ? 1 : 0]; });
   }
   return out;
+}
+function itemNames_() {
+  const o = { TITHE: '십일조' };
+  rows_(S.ITEM).forEach(function (i) { o[i['코드']] = i['항목']; });
+  return o;
 }
 
 function apiCheckIn(id, pin, date, kind) {
@@ -539,6 +551,18 @@ function apiAdmin(pw) {
     kakao: rows_(S.KAKAO).filter(function (k) { return k['링크'] && tg.indexOf(k['부서']) >= 0; })
       .map(function (k) { return { id: k.ID, name: k['이름'], dept: k['부서'], link: k['링크'] }; }),
     links: sc.spaces.map(function (k) { return { space: k, label: SPACES[k].label, token: token_(today, k) }; }),
+    // 출석부 표용: 최근 12주 기록 [회원ID, 날짜, 코드/종류, 점수, 상태(1 승인 / 0 대기)]
+    table: (function () {
+      const from = addDays_(weekStart_(today), -7 * 11);
+      return {
+        from: from,
+        names: itemNames_(),
+        den: den.filter(function (r) { return r['상태'] !== '반려' && r['날짜'] >= from; })
+          .map(function (r) { return [r['회원ID'], r['날짜'], r['코드'], Number(r['점수']) || 0, r['상태'] === '승인' ? 1 : 0]; }),
+        att: att.filter(function (r) { return r['상태'] !== '반려' && r['날짜'] >= from; })
+          .map(function (r) { return [r['회원ID'], r['날짜'], r['종류'] || '예배', 0, r['상태'] === '승인' ? 1 : 0]; })
+      };
+    })(),
     prays: rows_(S.PRAY).filter(function (p) { return inD(p['부서']); }).reverse().slice(0, 100)
       .map(function (p) { return { date: p['날짜'], name: p['이름'], dept: p['부서'], text: p['내용'], pub: p['공개'] === 'Y' }; })
   };
