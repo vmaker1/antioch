@@ -174,7 +174,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
-const AD_ACT = ['apiSetChurch', 'apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+const AD_ACT = ['apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
 let BUSY = 0;
 function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
@@ -524,7 +524,7 @@ function itemState(it) {
 function tileHtml(it) {
   const st = itemState(it);
   return '<button class="tile ' + st.k + '" onclick="denPick(\'' + it.code + '\')"><span class="ic">' + (ICON[it.code] || '✨') + '</span><span class="pt">+' + it.pt + '</span>' +
-    '<span class="nm">' + esc(it.name) + '</span><span class="st">' + st.t + (it.gps && BOOT.gps && st.k !== 'done' ? ' · 📍교회에서' : '') + '</span></button>';
+    '<span class="nm">' + esc(it.name) + '</span><span class="st">' + st.t + '</span></button>';
 }
 function swState(kind) {
   const today = kst().date, link = (BOOT.sw || {})[kind], W = winOf(link);
@@ -534,7 +534,7 @@ function swState(kind) {
 }
 function swTileHtml(kind) {
   const st = swState(kind);
-  return '<button class="tile ' + st.k + '" onclick="checkIn(\'' + kind + '\')"><span class="ic">' + ICON[kind] + '</span><span class="nm">' + kind + ' 출석</span><span class="st">' + st.t + ((BOOT.sw || {}).gps && BOOT.gps && st.k !== 'done' ? ' · 📍교회에서' : '') + '</span></button>';
+  return '<button class="tile ' + st.k + '" onclick="checkIn(\'' + kind + '\')"><span class="ic">' + ICON[kind] + '</span><span class="nm">' + kind + ' 출석</span><span class="st">' + st.t + '</span></button>';
 }
 // 홈 맨 위: 금화(잔액) + 이번 주 링
 function heroHtml() {
@@ -570,24 +570,6 @@ function nowHtml() {
 function notesCard() {
   const n = (MY.den.history || []).filter(h => h.memo).slice(0, 5);
   return n.length ? '<div class="card"><h3>📖 내 큐티·성경 읽기 노트</h3><ul class="list">' + n.map(h => '<li><span class="muted">' + esc(h.date) + '</span>' + '<div class="note">' + esc(h.memo) + '</div></li>').join('') + '</ul></div>' : '';
-}
-function getPos() {
-  return new Promise((ok, no) => {
-    if (!navigator.geolocation) return no('이 휴대폰에서는 위치를 확인할 수 없어요.');
-    navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
-      e => no(e.code === 1 ? '위치 권한을 허용해야 교회 인증이 돼요. 브라우저 설정에서 이 사이트의 위치를 허용해 주세요.' : '위치를 찾지 못했어요. 잠시 뒤 다시 해 주세요.'),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 });
-  });
-}
-function distM(a, b, c, d) { const r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * 6371000; }
-// 교회 근처인지 확인 (교회 위치가 설정돼 있을 때만). 통과하면 위치를 돌려준다.
-async function needPlace() {
-  if (!BOOT.gps) return null;
-  toast('📍 교회에 있는지 위치를 확인하는 중…');
-  const loc = await getPos();
-  const d = distM(BOOT.gps.lat, BOOT.gps.lng, loc.lat, loc.lng);
-  if (d - Math.min(loc.acc || 0, 150) > BOOT.gps.r) throw '교회에서 ' + Math.round(d) + 'm 떨어져 있어요. 교회에 와서 인증해 주세요 🙂';
-  return loc;
 }
 // 큐티·성경 읽기: 무엇을 했는지 한 줄
 function noteAsk() {
@@ -641,7 +623,7 @@ function renderMember() {
       '<div class="card"><h3>📢 공지·광고</h3>' + (MY.notices.length ? MY.notices.map(adHtml).join('') : '<p class="muted">아직 공지가 없어요.</p>') + '</div>';
   }
   if (TAB === 'check') {
-    const rule = '<p class="muted" style="margin:0 0 10px">예배 인증은 <b>시작 ' + (BOOT.win || {}).before + '분 전부터 시작 전까지</b>, 또는 <b>끝나고 ' + (BOOT.win || {}).after + '분 안</b>에 교회에서만 할 수 있어요. 예배 중에는 휴대폰을 내려놓아요 📵</p>';
+    const rule = '<p class="muted" style="margin:0 0 10px">예배 인증은 <b>시작 ' + (BOOT.win || {}).before + '분 전부터 시작 전까지</b>, 또는 <b>끝나고 ' + (BOOT.win || {}).after + '분 안</b>에만 할 수 있어요. 예배 중에는 휴대폰을 내려놓아요 📵</p>';
     if (MY.den) {
       v.innerHTML = '<div class="card"><h3>오늘 인증하기</h3>' + rule + '<div class="tiles">' + MY.den.items.map(tileHtml).join('') + '</div>' +
         '<p class="muted" style="margin-top:12px">앞자리·예배 준비(찬양팀·방송팀)·대표기도·한 주 미션·특별행사는 선생님이 확인해서 넣어 줘요. 인증하면 선생님 확인 뒤에 잔액에 들어가요' + (MY.den.pending ? ' (지금 대기 ' + MY.den.pending + '건)' : '') + '.</p></div>' +
@@ -726,26 +708,22 @@ async function denPick(code) {
   let memo = '';
   if (it.note) { memo = await noteAsk(); if (!memo) return; }
   else if (!await ask(it.name + ' (+' + it.pt + ') 인증할까요?')) return;
-  let loc = null;
-  if (it.gps) { try { loc = await needPlace(); } catch (e) { return toast(e); } }
   const snap = JSON.stringify(MY);
   MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인', memo: memo }); MY.den.pending++;
   (MY.den.all = MY.den.all || []).push([d, code, it.pt, 0]);
   toast('인증했어요! 선생님 확인 뒤 달란트가 들어가요 ✨'); renderMember();
-  sendLater('apiDen', [SES.id, SES.pin, code, d, memo, loc], snap);
+  sendLater('apiDen', [SES.id, SES.pin, code, d, memo], snap);
 }
 async function checkIn(kind) {
   if (worship()) return lockCheck();
   const st = swState(kind), d = kst().date;
   if (st.k === 'done') return toast('오늘 ' + kind + ' 출석은 이미 했어요');
   if (st.k === 'lock') return toast(kind + ' 출석 인증 시간: ' + winOf(BOOT.sw[kind]).txt);
-  let loc = null;
-  if ((BOOT.sw || {}).gps) { try { loc = await needPlace(); } catch (e) { return toast(e); } }
   const snap = JSON.stringify(MY);
   MY.attendance.unshift({ date: d, status: '대기', kind: kind });
   (MY.attAll = MY.attAll || []).push([d, kind, 0]);
   toast(kind + ' 출석 인증했어요 🙌'); renderMember();
-  sendLater('apiCheckIn', [SES.id, SES.pin, d, kind, loc], snap);
+  sendLater('apiCheckIn', [SES.id, SES.pin, d, kind], snap);
 }
 async function addPray() {
   try { await call('apiPray', SES.id, SES.pin, $('#pText').value, $('#pPub').checked); toast('함께 기도할게요 🙏'); renderMember(); }
@@ -822,7 +800,6 @@ function renderAdmin() {
       pendCard('달란트 확인 대기', 'den', AD.pendDen, r => esc(r.name) + ' · ' + esc(r.item) + ' <b>+' + r.pt + '</b> <span class="muted">' + esc(r.date) + '</span>' + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '')) +
       AD.links.map((l, i) => '<div class="card"><h3>📱 ' + esc(l.label) + ' · 오늘의 출석 QR</h3>' + (l.token ? '<div id="qrbox' + i + '" style="display:flex;justify-content:center;padding:10px;background:#fff"></div><p class="muted">교회 입구 태블릿이나 휴대폰에 띄워 두세요. 매일 바뀌어서 집에서는 못 찍어요. QR로 들어온 출석은 바로 승인돼요. (예배 전이나 끝난 뒤에 찍기)</p><div class="row"><button class="btn sm" onclick="qrBig(' + i + ')">크게 띄우기</button><button class="btn sm sub" onclick="copyText(spaceLink(AD.links[' + i + '].space))">' + esc(l.label) + ' 회원용 링크 복사</button></div>' : '<p class="muted">QR을 만들지 못했어요.</p>') + '</div>').join('') +
       '<div class="card"><h3>최근 출석 기록</h3>' + (AD.recentAtt.length ? '<ul class="list">' + AD.recentAtt.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> <span class="muted">' + esc(r.dept) + '</span> <span class="tag">' + esc(r.kind) + '</span>' + stTag(r.status) + (r.by === 'QR' ? ' <span class="tag">QR</span>' : '') + (r.status === '승인' ? ' <button class="btn sm sub" onclick="decide(\'att\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
-    if (AD.scope.super) v.insertAdjacentHTML('beforeend', churchCard());
     if (!AD.scope.limited) v.insertAdjacentHTML('beforeend', '<div class="card"><h3>🔄 시트 새로 읽기</h3><p class="muted">앱이 빨라지도록 시트 내용을 서버에 저장해 두고 써요. 구글시트를 손으로 직접 고쳤을 때만 눌러 주세요.</p><button class="btn sub" onclick="clearCacheNow()">시트 새로 읽기</button></div>');
     AD.links.forEach((l, i) => { if (l.token) drawQr($('#qrbox' + i), qrLink(l), 180); });
   }
@@ -891,28 +868,6 @@ async function showStats(id) {
       '<div class="card"><h3>' + esc(r.name) + ' 최근 기록</h3>' + histList(r.history) + '<button class="btn sub" onclick="$(\'#stuStats\').innerHTML=\'\'">닫기</button></div>';
     window.scrollTo(0, 0);
   } catch (e) { toast(e); }
-}
-function churchCard() {
-  const c = AD.church || {}, set = c.lat && c.lng;
-  return '<div class="card"><h3>📍 교회 위치 (GPS 인증)</h3>' +
-    (set ? '<p>설정돼 있어요. 교회에서 <b>' + esc(c.radius) + 'm</b> 안에서만 예배 인증이 돼요.</p>'
-         : '<p class="muted">아직 교회 위치가 없어요. 지금은 위치 확인 없이 인증돼요. 교회 안에서 아래 버튼을 한 번 눌러 주세요.</p>') +
-    '<label>허용 반경 (m)</label><input id="cRad" type="number" inputmode="numeric" value="' + esc(c.radius || 300) + '">' +
-    '<button class="btn" onclick="saveChurch()">지금 내 위치를 교회 위치로 저장</button>' +
-    (set ? '<button class="btn sub" onclick="clearChurch()">위치 확인 끄기</button>' : '') + '</div>';
-}
-async function saveChurch() {
-  try {
-    toast('📍 위치를 확인하는 중…');
-    const loc = await getPos();
-    if (loc.acc > 100 && !await ask('위치 정확도가 ' + Math.round(loc.acc) + 'm라 조금 부정확해요. 그래도 저장할까요?\n(창가나 밖에서 다시 하면 더 정확해요)')) return;
-    await call('apiSetChurch', ADMIN, loc.lat, loc.lng, $('#cRad').value);
-    toast('교회 위치를 저장했어요'); renderAdmin();
-  } catch (e) { toast(e); }
-}
-async function clearChurch() {
-  if (!await ask('위치 확인을 끌까요? 어디서든 인증할 수 있게 돼요.')) return;
-  try { await call('apiSetChurch', ADMIN, '', '', ''); toast('위치 확인을 껐어요'); renderAdmin(); } catch (e) { toast(e); }
 }
 async function clearCacheNow() { try { await call('apiClearCache', ADMIN); toast('시트를 새로 읽었어요'); renderAdmin(); } catch (e) { toast(e); } }
 async function adminDen() {

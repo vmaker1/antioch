@@ -19,7 +19,7 @@ const HEADERS = {
   '회원': ['ID', '이름', '부서', '역할', '연락처', 'PIN', '부대', '계급', '입대일', '전역일', '등록일', '상태', '메모',
            '생년월일', '거주지역', '입대전교회', '세례', '봉사경험', '재능'],
   '출석': ['ID', '날짜', '회원ID', '이름', '부서', '상태', '입력시각', '처리', '종류'],
-  '달란트항목': ['코드', '항목', '점수', '입력', '하루최대', '주최대', '가능요일', '이후시각', '사용', '연결예배', 'GPS', '기록'],
+  '달란트항목': ['코드', '항목', '점수', '입력', '하루최대', '주최대', '가능요일', '이후시각', '사용', '연결예배', '기록'],
   '달란트': ['ID', '날짜', '회원ID', '이름', '코드', '항목', '점수', '상태', '입력자', '입력시각', '메모'],
   '공지': ['ID', '날짜', '부서', '제목', '내용', '게시', '링크'],
   '카톡방': ['ID', '이름', '부서', '링크'],
@@ -82,20 +82,20 @@ function setup() {
     ['일', '11:00', '12:00', '대예배', '전체'],
     ['일', '13:00', '13:30', '오후 예배', '전체']
   ]);
-  // 코드, 항목, 점수, 입력(학생/교사), 하루최대, 주최대, 가능요일, 이후시각(안 씀), 사용, 연결예배, GPS, 기록
-  //  연결예배: 그 예배 10분 전~시작, 끝나고 20분 안에만 본인 인증 / GPS: Y면 교회 근처에서만 / 기록: Y면 한 줄 기록 필수
+  // 코드, 항목, 점수, 입력(학생/교사), 하루최대, 주최대, 가능요일, 이후시각(안 씀), 사용, 연결예배, 기록
+  //  연결예배: 그 예배 10분 전~시작, 끝나고 20분 안에만 본인 인증 / 기록: Y면 한 줄 기록 필수
   seed_(S.ITEM, [
-    ['W1', '학생예배 출석', '8', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', 'Y', ''],
-    ['W2', '주일 대예배', '3', '학생', '1', '1', '일', '', 'Y', '대예배', 'Y', ''],
-    ['W3', '오후 예배', '3', '학생', '1', '1', '일', '', 'Y', '오후 예배', 'Y', ''],
-    ['B1', '헌금 준비', '1', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', 'Y', ''],
-    ['L1', '성경 읽기·큐티', '3', '학생', '1', '5', '', '', 'Y', '', '', 'Y'],
-    ['L2', '한 주 미션 완료', '5', '교사', '1', '1', '', '', 'Y', '', '', ''],
-    ['T1', '앞자리(1~2째 줄) 모범', '2', '교사', '1', '1', '일', '', 'Y', '', '', ''],
-    ['T2', '예배 준비(찬양팀·방송팀)', '3', '교사', '1', '1', '', '', 'Y', '', '', ''],
-    ['T3', '대표기도', '5', '교사', '1', '1', '', '', 'Y', '', '', ''],
-    ['T4', '예배 중 졸음 (주의 후)', '-2', '교사', '', '', '', '', 'Y', '', '', ''],
-    ['T5', '특별행사 참여', '0', '교사', '', '', '', '', 'Y', '', '', '']
+    ['W1', '학생예배 출석', '8', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', ''],
+    ['W2', '주일 대예배', '3', '학생', '1', '1', '일', '', 'Y', '대예배', ''],
+    ['W3', '오후 예배', '3', '학생', '1', '1', '일', '', 'Y', '오후 예배', ''],
+    ['B1', '헌금 준비', '1', '학생', '1', '1', '일', '', 'Y', '초중고등부 예배', ''],
+    ['L1', '성경 읽기·큐티', '3', '학생', '1', '5', '', '', 'Y', '', 'Y'],
+    ['L2', '한 주 미션 완료', '5', '교사', '1', '1', '', '', 'Y', '', ''],
+    ['T1', '앞자리(1~2째 줄) 모범', '2', '교사', '1', '1', '일', '', 'Y', '', ''],
+    ['T2', '예배 준비(찬양팀·방송팀)', '3', '교사', '1', '1', '', '', 'Y', '', ''],
+    ['T3', '대표기도', '5', '교사', '1', '1', '', '', 'Y', '', ''],
+    ['T4', '예배 중 졸음 (주의 후)', '-2', '교사', '', '', '', '', 'Y', '', ''],
+    ['T5', '특별행사 참여', '0', '교사', '', '', '', '', 'Y', '', '']
   ]);
   fillItemDefaults_();
   const today = today_();
@@ -112,31 +112,26 @@ function setup() {
 
 // 나중에 생긴 설정값: 시트에 없으면 아래에 추가 (있으면 그대로)
 const SETTING_DEFAULTS = [
-  ['교회위도', '', '교회 위치 (관리자 화면 ‘지금 위치를 교회로 저장’ 버튼으로 넣기). 비어 있으면 GPS 확인 안 함'],
-  ['교회경도', '', ''],
-  ['허용반경m', '300', '교회에서 몇 m 안이면 인증되는지'],
   ['인증전분', '10', '예배 시작 몇 분 전부터 인증 가능'],
   ['인증후분', '20', '예배 끝나고 몇 분 안까지 인증 가능'],
   ['신우회예배시간', '대예배', "신우회 '예배 출석'이 연결된 예배 이름 ('예배시간' 시트의 이름)"],
-  ['신우회모임시간', '', "신우회 '모임 출석'이 연결된 시간 이름. 비우면 시간 제한 없이 그날만"],
-  ['신우회GPS', 'Y', '신우회 출석도 교회 근처에서만 (Y/N)']
+  ['신우회모임시간', '', "신우회 '모임 출석'이 연결된 시간 이름. 비우면 시간 제한 없이 그날만"]
 ];
 function ensureSettings_(list) {
   const sh = sh_(S.SET), have = rows_(S.SET).map(function (r) { return r['항목']; });
   const add = list.filter(function (r) { return have.indexOf(r[0]) < 0; });
   if (add.length) { sh.getRange(sh.getLastRow() + 1, 1, add.length, 3).setValues(add); dropCache_(S.SET); }
 }
-// 예전에 만든 항목 줄에 새 칸(연결예배·GPS·기록) 기본값 채우기 — 비어 있을 때만
+// 예전에 만든 항목 줄에 새 칸(연결예배·기록) 기본값 채우기 — 비어 있을 때만
 function fillItemDefaults_() {
-  const D = { W1: ['초중고등부 예배', 'Y', ''], W2: ['대예배', 'Y', ''], W3: ['오후 예배', 'Y', ''], B1: ['초중고등부 예배', 'Y', ''], L1: ['', '', 'Y'] };
+  const D = { W1: ['초중고등부 예배', ''], W2: ['대예배', ''], W3: ['오후 예배', ''], B1: ['초중고등부 예배', ''], L1: ['', 'Y'] };
   const sh = sh_(S.ITEM), v = sh.getDataRange().getValues(), h = v[0].map(String);
-  const ci = h.indexOf('코드'), cl = h.indexOf('연결예배'), cg = h.indexOf('GPS'), cn = h.indexOf('기록'), cname = h.indexOf('항목');
+  const ci = h.indexOf('코드'), cl = h.indexOf('연결예배'), cn = h.indexOf('기록'), cname = h.indexOf('항목');
   if (cl < 0) return;
   for (let r = 1; r < v.length; r++) {
     const d = D[String(v[r][ci])]; if (!d) continue;
     if (!String(v[r][cl])) sh.getRange(r + 1, cl + 1).setValue(d[0]);
-    if (!String(v[r][cg])) sh.getRange(r + 1, cg + 1).setValue(d[1]);
-    if (!String(v[r][cn])) sh.getRange(r + 1, cn + 1).setValue(d[2]);
+    if (cn >= 0 && !String(v[r][cn])) sh.getRange(r + 1, cn + 1).setValue(d[1]);
     if (String(v[r][ci]) === 'L1' && String(v[r][cname]) === '성경 1장 읽기·큐티 묵상') sh.getRange(r + 1, cname + 1).setValue('성경 읽기·큐티');
   }
   dropCache_(S.ITEM);
@@ -157,7 +152,7 @@ const API = {
   apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
   apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
   apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
-  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache, apiSetChurch: apiSetChurch
+  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache
 };
 function doPost(e) {
   let out;
@@ -386,8 +381,7 @@ function apiBoot(space) {
     warn: st['경고문구'] || '',
     times: timesFor_(k).map(function (r) { return { d: r['요일'], s: pad_(r['시작']), e: pad_(r['끝']), n: r['이름'] }; }),
     win: { before: Number(st['인증전분'] || 10), after: Number(st['인증후분'] || 20) },
-    gps: Number(st['교회위도']) && Number(st['교회경도']) ? { lat: Number(st['교회위도']), lng: Number(st['교회경도']), r: Number(st['허용반경m'] || 300) } : null,
-    sw: { '예배': st['신우회예배시간'] || '', '모임': st['신우회모임시간'] || '', gps: st['신우회GPS'] !== 'N' },
+    sw: { '예배': st['신우회예배시간'] || '', '모임': st['신우회모임시간'] || '' },
     ads: rows_(S.NOTICE).filter(function (n) { return n['게시'] === 'P' && (n['부서'] === sp.label || sp.depts.indexOf(n['부서']) >= 0); })
       .reverse().slice(0, 5).map(function (n) { return { date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'] }; }),
     members: rows_(S.MEM).filter(function (m) { return m['상태'] !== '비활성' && sp.depts.indexOf(m['부서']) >= 0; })
@@ -476,7 +470,7 @@ function apiMy(id, pin) {
       pending: den.filter(function (r) { return r['상태'] === '대기'; }).length,
       history: den.slice(-50).reverse().map(function (r) { return { date: r['날짜'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'] }; }),
       items: rows_(S.ITEM).filter(function (i) { return i['사용'] !== 'N' && i['입력'] === '학생'; })
-        .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), day: i['가능요일'], wmax: i['주최대'], link: i['연결예배'] || '', gps: i['GPS'] === 'Y', note: i['기록'] === 'Y' }; }),
+        .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), day: i['가능요일'], wmax: i['주최대'], link: i['연결예배'] || '', note: i['기록'] === 'Y' }; }),
       board: board_(rows_(S.MEM), all).map(function (b) { return { name: b.name, role: b.role, bal: b.bal }; }),
       bands: st['목표구간'] || '',
       stats: stats_(den),
@@ -497,7 +491,7 @@ function itemNames_() {
   return o;
 }
 
-function apiCheckIn(id, pin, date, kind, loc) {
+function apiCheckIn(id, pin, date, kind) {
   return locked_(function () {
     const m = me_(id, pin);
     if (m['부서'] === DEN_DEPT) throw new Error('초중고등부는 달란트 탭에서 ‘학생예배 출석’을 체크해 주세요.');
@@ -505,7 +499,6 @@ function apiCheckIn(id, pin, date, kind, loc) {
     kind = ATT_KINDS.indexOf(kind) >= 0 ? kind : '예배';
     const st = settings_(), link = st[kind === '예배' ? '신우회예배시간' : '신우회모임시간'] || '';
     if (link) checkWindow_(link, 'sinwoo', kind + ' 출석');
-    if (st['신우회GPS'] !== 'N') checkGps_(loc);
     const t = today_();
     date = t;   // 본인 인증은 그날, 그 시간에만
     if (rows_(S.ATT).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === date && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; }))
@@ -515,7 +508,7 @@ function apiCheckIn(id, pin, date, kind, loc) {
   });
 }
 
-function apiDen(id, pin, code, date, memo, loc) {
+function apiDen(id, pin, code, date, memo) {
   return locked_(function () {
     const m = me_(id, pin);
     if (m['부서'] !== DEN_DEPT) throw new Error('달란트는 초중고등부만 쓸 수 있어요.');
@@ -525,7 +518,6 @@ function apiDen(id, pin, code, date, memo, loc) {
     if (it['입력'] !== '학생') throw new Error('이 항목은 선생님이 확인해서 넣어 줘요.');
     date = today_();   // 본인 인증은 오늘 것만
     if (it['연결예배']) checkWindow_(it['연결예배'], 'school', it['항목']);
-    if (it['GPS'] === 'Y') checkGps_(loc);
     memo = String(memo || '').trim().slice(0, 500);
     if (it['기록'] === 'Y' && memo.replace(/^\[[^\]]*\]\s*/, '').length < 5) throw new Error('무엇을 했는지 5자 이상 적어 주세요.');
     checkDen_(m, it, date, rows_(S.DEN), false);
@@ -594,7 +586,6 @@ function apiAdmin(pw) {
     bands: st['목표구간'] || '',
     lastTithe: tithe.length ? tithe.sort().pop() : '',
     recentDen: den.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'] }; }),
-    church: { lat: st['교회위도'] || '', lng: st['교회경도'] || '', radius: st['허용반경m'] || '300' },
     recentAtt: att.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], dept: r['부서'], kind: r['종류'] || '예배', status: r['상태'], by: r['처리'] }; }),
     notices: rows_(S.NOTICE).filter(function (n) { return tg.indexOf(n['부서']) >= 0; }).reverse().slice(0, 40)
       .map(function (n) { return { id: n.ID, date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'], show: n['게시'] !== 'N', pub: n['게시'] === 'P' }; }),
@@ -784,7 +775,7 @@ function apiSaveMember(pw, f) {
   });
 }
 
-/* ───────── 6. 인증 시간 · GPS ───────── */
+/* ───────── 6. 인증 시간 ───────── */
 function addMin_(hm, n) { const a = hm.split(':').map(Number); let t = a[0] * 60 + a[1] + n; t = Math.max(0, Math.min(t, 1439)); return ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + t % 60).slice(-2); }
 // 연결된 예배의 '시작 10분 전 ~ 시작' 또는 '끝 ~ 끝나고 20분' 안에만 본인 인증
 function checkWindow_(timeName, space, what) {
@@ -799,29 +790,4 @@ function checkWindow_(timeName, space, what) {
     return (now >= addMin_(s, -before) && now < s) || (now >= e && now <= addMin_(e, after));
   });
   if (!ok) throw new Error(what + '은(는) ' + txt + '에만 인증할 수 있어요.');
-}
-function dist_(a, b, c, d) {
-  const R = 6371000, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r;
-  return Math.sqrt(x * x + y * y) * R;
-}
-function checkGps_(loc) {
-  const st = settings_(), lat = Number(st['교회위도']), lng = Number(st['교회경도']);
-  if (!lat || !lng) return;   // 교회 위치를 아직 안 넣었으면 확인 안 함
-  if (!loc || loc.lat === undefined || loc.lat === null) throw new Error('교회에서 인증하는지 위치 확인이 필요해요. 휴대폰 위치 권한을 허용해 주세요.');
-  const dist = dist_(lat, lng, Number(loc.lat), Number(loc.lng)), acc = Math.min(Number(loc.acc) || 0, 150), rad = Number(st['허용반경m'] || 300);
-  if (dist - acc > rad) throw new Error('교회에서 ' + Math.round(dist) + 'm 떨어져 있어요. 교회에 와서 인증해 주세요 🙂');
-}
-// 최고 관리자: 지금 서 있는 곳을 교회 위치로 저장
-function apiSetChurch(pw, lat, lng, radius) {
-  const sc = admin_(pw);
-  if (!sc.super) throw new Error('교회 위치는 최고 관리자만 바꿀 수 있어요.');
-  return locked_(function () {
-    ensureSettings_(SETTING_DEFAULTS);
-    const sh = sh_(S.SET), v = sh.getDataRange().getValues();
-    const set = function (k, val) { for (let i = 1; i < v.length; i++) if (String(v[i][0]) === k) { sh.getRange(i + 1, 2).setValue(String(val)); return; } };
-    set('교회위도', lat === '' ? '' : Number(lat).toFixed(6)); set('교회경도', lng === '' ? '' : Number(lng).toFixed(6));
-    if (radius) set('허용반경m', Math.max(50, Math.min(Number(radius) || 300, 2000)));
-    dropCache_(S.SET);
-    return true;
-  });
 }
