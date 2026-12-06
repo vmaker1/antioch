@@ -610,7 +610,13 @@ function apiAdmin(pw) {
   return {
     pledges: (function () {
       const o = {};
-      den.forEach(function (r) { if (r['코드'] === ATT_CODE && r['메모'] && r['상태'] !== '반려') o[r['회원ID']] = { date: r['날짜'], memo: r['메모'] }; });
+      // 학생마다 최근 다짐 2개: cur(가장 최근, 지난주 점검 포함) / prev(그 전 주 약속)
+      den.forEach(function (r) {
+        if (r['코드'] === ATT_CODE && r['메모'] && r['상태'] !== '반려') {
+          const x = o[r['회원ID']] || {};
+          o[r['회원ID']] = { prev: x.cur || null, cur: { date: r['날짜'], memo: r['메모'] } };
+        }
+      });
       return o;
     })(),
     logs: (function () { try { ensureSheet_(S.LOG); } catch (e) {} return rows_(S.LOG); })().filter(function (l) { return sc.depts.indexOf(l['부서']) >= 0; }).slice(-150).reverse()

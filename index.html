@@ -627,37 +627,54 @@ function ruleText() {
   return W.before > 0 ? '예배 인증은 <b>시작 ' + W.before + '분 전부터 시작 전까지</b>, 또는 <b>끝나고 ' + W.after + '분 안</b>에만 할 수 있어요.'
     : '예배 인증은 <b>예배가 끝난 뒤 ' + W.after + '분 안</b>에만 할 수 있어요. 예배 전에는 체크할 수 없어요.';
 }
-// 학생예배 출석 = 이번 주 실천할 일 + 지킬 일 쓰기
+// 다짐 메모 읽기: 예전 형식([실천]…/[약속]…)과 새 형식([점검]…/[약속]…) 모두
+function parsePledge(memo) {
+  const m = String(memo || ''), g = k => { const x = m.match(new RegExp('\\[' + k + '\\]\\s*([^/]*?)\\s*(?=/\\s*\\[|$)')); return x ? x[1].trim() : ''; };
+  return { check: g('점검'), keep: g('약속') || g('실천') || m };
+}
+function lastPledge(beforeWeek) {
+  return (MY.den.history || []).find(h => h.memo && /\[(약속|실천)\]/.test(h.memo) && h.status !== '반려' && (!beforeWeek || wk(h.date) < beforeWeek));
+}
+// 학생예배 출석 = ① 지난주 약속 점검 + ② 이번 주 지킬 일
 function pledgeAsk() {
+  const prev = lastPledge(wk(kst().date)), pk = prev ? parsePledge(prev.memo).keep : '';
   const vague = t => !/[0-9０-９]|매일|하루|날마다|번|회|시|분|아침|저녁|밤|점심|월요일|화요일|수요일|목요일|금요일|토요일|주일|학교|집|단톡|인증/.test(t);
+  let chk = '';
   return ask('✍️ 이번 주 나의 실천', {
-    html: '<p class="muted" style="margin:0 0 6px">예배와 분반공부에서 받은 말씀으로 이번 주에 할 일을 정해요. <b>언제·무엇을·얼마나</b>가 들어가야 다음 주에 지켰는지 확인할 수 있어요.</p>' +
-      '<label>🏃 이번 주 해볼 일</label><textarea id="pDo" maxlength="200" placeholder="예: 매일 밤 10시에 성경 1장 읽고 단톡방에 인증하기"></textarea>' +
-      '<label>🤝 이번 주 지킬 일</label><textarea id="pKeep" maxlength="200" placeholder="예: 수업 시간에는 휴대폰 안 보기 / 엄마께 하루 한 번 고맙다고 말하기"></textarea>',
-    ok: '다짐 남기고 출석',
-    init: () => $('#pDo').focus(),
+    html: (prev ? '<div class="note" style="margin-bottom:6px"><b>지난주(' + esc(md(prev.date)) + ') 약속</b><br>' + esc(pk) + '</div>' +
+        '<label>① 지난주 약속, 지켰나요?</label><div class="typeseg" id="pChk"><button type="button" data-v="지켰어요">😊 지켰어요</button><button type="button" data-v="조금 지켰어요">🙂 조금</button><button type="button" data-v="못 지켰어요">😥 못 지켰어요</button></div>' +
+        '<input id="pWhy" maxlength="100" placeholder="한 줄 돌아보기 (예: 3일은 읽었고 주말에 놓쳤어요)">' +
+        '<label style="margin-top:14px">② 이번 주 지킬 일</label>'
+      : '<p class="muted" style="margin:0 0 6px">예배와 분반공부에서 받은 말씀으로 이번 주에 지킬 일을 정해요. 다음 주일에 지켰는지 스스로 점검해요.</p><label>이번 주 지킬 일</label>') +
+      '<textarea id="pKeep" maxlength="200" placeholder="언제·무엇을·얼마나 — 예: 매일 밤 10시에 성경 1장 읽고 단톡방에 인증하기"></textarea>',
+    ok: '약속 남기고 출석',
+    init: () => {
+      document.querySelectorAll('#pChk button').forEach(b => b.onclick = () => { chk = b.dataset.v; document.querySelectorAll('#pChk button').forEach(x => x.classList.toggle('on', x === b)); });
+      (prev ? $('#pChk button') : $('#pKeep')).focus();
+    },
     read: () => {
-      const a = $('#pDo').value.trim(), b = $('#pKeep').value.trim();
-      if (a.length < 8) { toast('해볼 일을 조금 더 자세히 적어 주세요 (8자 이상)'); $('#pDo').focus(); return undefined; }
-      if (b.length < 5) { toast('지킬 일도 적어 주세요'); $('#pKeep').focus(); return undefined; }
-      if ((vague(a) || vague(b)) && !$('#pDo').dataset.warned) {
-        $('#pDo').dataset.warned = '1';
+      const keep = $('#pKeep').value.trim(), why = prev ? $('#pWhy').value.trim() : '';
+      if (prev && !chk) { toast('지난주 약속을 지켰는지 먼저 골라 주세요'); return undefined; }
+      if (keep.length < 8) { toast('이번 주 지킬 일을 조금 더 자세히 적어 주세요 (8자 이상)'); $('#pKeep').focus(); return undefined; }
+      if (vague(keep) && !$('#pKeep').dataset.warned) {
+        $('#pKeep').dataset.warned = '1';
         toast('확인할 수 있게 써 볼까요? 예: "매일", "3번", "밤 10시"처럼. 그대로 내려면 한 번 더 눌러요');
         return undefined;
       }
-      return '[실천] ' + a + ' / [약속] ' + b;
+      return (prev ? '[점검] ' + chk + (why ? ' — ' + why.replace(/\//g, '·') : '') + ' / ' : '') + '[약속] ' + keep.replace(/\//g, '·');
     }
   });
 }
-// 홈: 가장 최근 다짐
+// 홈: 이번 주 약속 (지난주 점검 결과도)
 function pledgeCard() {
   if (!MY.den) return '';
-  const h = (MY.den.history || []).find(x => x.memo && /^\[실천\]/.test(x.memo));
+  const h = lastPledge();
   if (!h) return '';
-  const m = h.memo.match(/\[실천\]\s*(.*?)\s*\/\s*\[약속\]\s*(.*)/) || [];
-  return '<div class="card" style="border-left:4px solid var(--main)"><h3>✍️ 이번 주 나의 실천 <span class="muted" style="font-weight:500;font-size:12px">' + esc(md(h.date)) + ' 다짐</span></h3>' +
-    '<p style="margin:4px 0"><b>해볼 일</b> ' + esc(m[1] || h.memo) + '</p>' + (m[2] ? '<p style="margin:4px 0"><b>지킬 일</b> ' + esc(m[2]) + '</p>' : '') +
-    '<p class="muted" style="margin:6px 0 0">다음 주일에 선생님이 확인하면 미션 +5 달란트예요.</p></div>';
+  const p = parsePledge(h.memo), thisWeek = wk(h.date) === wk(kst().date);
+  return '<div class="card" style="border-left:4px solid var(--main)"><h3>✍️ ' + (thisWeek ? '이번 주' : '지난') + ' 나의 약속 <span class="muted" style="font-weight:500;font-size:12px">' + esc(md(h.date)) + '</span></h3>' +
+    '<p style="margin:4px 0;font-size:16px;font-weight:700">' + esc(p.keep) + '</p>' +
+    (p.check ? '<p class="muted" style="margin:6px 0 0">지난주 점검: ' + esc(p.check) + '</p>' : '') +
+    '<p class="muted" style="margin:6px 0 0">' + (thisWeek ? '다음 주일 예배 뒤에 지켰는지 점검하고, 선생님이 확인하면 미션 +5 달란트예요.' : '오늘 예배가 끝나면 이 약속을 점검하고 새 약속을 써요.') + '</p></div>';
 }
 // 학생·신우 안내 페이지
 function guideHtml() {
@@ -680,12 +697,12 @@ function guideHtml() {
   return '<div id="standard" class="std">' +
     '<div class="stdhead"><b>안디옥 초중고등부 달란트 기준표</b><span>한 주 최대 <em>' + max + '</em> + 특별행사</span></div>' +
     '<div class="sgrp"><h4>⛪ 주일 — 예배가 끝나고 내가 인증해요</h4>' +
-      ln('W1', '예배·분반공부 뒤 <b>이번 주 실천할 일·지킬 일</b>을 써야 출석 완료 · ' + when(by('W1') || {})) +
+      ln('W1', '예배·분반공부 뒤 <b>지난주 약속을 점검하고 이번 주 지킬 일</b>을 써야 출석 완료 · ' + when(by('W1') || {})) +
       ln('W2', when(by('W2') || {})) + ln('W3', when(by('W3') || {})) + ln('B1', '헌금을 미리 준비해 왔다면 · ' + when(by('B1') || {})) + '</div>' +
     '<div class="sgrp"><h4>📖 한 주 동안 — 집에서 내가 인증해요</h4>' +
       ln('L1', '하루 1번, 한 주 ' + ((by('L1') || {}).wmax || 5) + '번까지 · 큐티는 느낀 점, 성경 읽기는 읽은 곳을 적어요') + '</div>' +
     '<div class="sgrp"><h4>🧑‍🏫 선생님이 확인하고 넣어 줘요</h4>' +
-      ln('L2', '지난주에 쓴 실천·약속을 지켰는지 주일에 확인') + ln('T1', '1~2째 줄에 앉아 예배') + ln('T2', '찬양팀·방송팀으로 준비 시간부터 함께 섬김') +
+      ln('L2', '지난주 약속을 지켰는지 내 점검을 보고 선생님이 확인') + ln('T1', '1~2째 줄에 앉아 예배') + ln('T2', '찬양팀·방송팀으로 준비 시간부터 함께 섬김') +
       ln('T3', '예배 대표기도') + ln('T5', '수련회·행사 등에 참여') + ln('T4', '예배 중 졸면 (한 번 주의 뒤부터)') + '</div>' +
     '<div class="sgrp foot"><p>💝 매달 한 번 잔액의 <b>10%</b>를 십일조로 드려요 (소수점 아래는 버려요).</p>' +
       (bands.length ? '<p>🎯 목표 구간 ' + bands.map(b => '<span class="tag acc">' + esc(b) + '</span>').join(' ') + '</p>' : '') +
@@ -838,7 +855,7 @@ async function denPick(code) {
   const snap = JSON.stringify(MY);
   MY.den.history.unshift({ date: d, item: it.name, pt: it.pt, status: '대기', by: '본인', memo: memo }); MY.den.pending++;
   (MY.den.all = MY.den.all || []).push([d, code, it.pt, 0]);
-  toast(code === 'W1' ? '출석 완료! 이번 주 다짐을 꼭 지켜 봐요 💪' : '인증했어요! 선생님 확인 뒤 달란트가 들어가요 ✨'); renderMember();
+  toast(code === 'W1' ? '출석 완료! 이번 주 약속을 꼭 지켜 봐요 💪' : '인증했어요! 선생님 확인 뒤 달란트가 들어가요 ✨'); renderMember();
   sendLater('apiDen', [SES.id, SES.pin, code, d, memo], snap);
 }
 async function checkIn(kind) {
@@ -1003,10 +1020,22 @@ async function showStats(id) {
   } catch (e) { toast(e); }
 }
 async function clearCacheNow() { try { await call('apiClearCache', ADMIN); toast('시트를 새로 읽었어요'); renderAdmin(); } catch (e) { toast(e); } }
+function parsePledgeA(memo) {
+  const m = String(memo || ''), g = k => { const x = m.match(new RegExp('\\[' + k + '\\]\\s*([^/]*?)\\s*(?=/\\s*\\[|$)')); return x ? x[1].trim() : ''; };
+  return { check: g('점검'), keep: g('약속') || g('실천') || m };
+}
 function tItemChange() {
   const c = $('#tItem').value, w = $('#tPledge'); $('#tPtWrap').classList.toggle('hide', c !== 'T5');
   const pl = (AD.pledges || {})[$('#tMem').value];
-  w.innerHTML = c === 'L2' ? (pl ? '<div class="note" style="margin-top:8px"><b>' + esc(md(pl.date)) + ' 다짐</b><br>' + esc(pl.memo) + '</div><p class="muted">이 다짐을 지켰으면 넣어 주세요.</p>' : '<p class="muted" style="margin-top:8px">이 학생이 남긴 다짐이 아직 없어요.</p>') : '';
+  if (c !== 'L2') { w.innerHTML = ''; return; }
+  if (!pl) { w.innerHTML = '<p class="muted" style="margin-top:8px">이 학생이 남긴 약속이 아직 없어요.</p>'; return; }
+  // 오늘(이번 주) 쓴 게 있으면: 그 전 주 약속 + 오늘 스스로 한 점검을 보여 준다
+  const cur = parsePledgeA(pl.cur.memo), thisWeek = wk(pl.cur.date) === wk(kst().date);
+  const target = thisWeek ? pl.prev : pl.cur;
+  w.innerHTML = '<div class="note" style="margin-top:8px">' +
+    (target ? '<b>' + esc(md(target.date)) + ' 약속</b><br>' + esc(parsePledgeA(target.memo).keep) : '지난주 약속이 없어요.') +
+    (thisWeek && cur.check ? '<br><b>학생 스스로 점검</b> ' + esc(cur.check) : (thisWeek ? '' : '<br><span class="muted">아직 이번 주 점검 전이에요.</span>')) + '</div>' +
+    '<p class="muted">약속을 지켰으면 넣어 주세요.</p>';
 }
 async function adminDen() {
   try { await call('apiAdminDen', ADMIN, $('#tMem').value, $('#tItem').value, $('#tDate').value, $('#tPt') ? $('#tPt').value : '', $('#tMemo').value); toast('넣었어요'); reloadAdmin(); } catch (e) { toast(e); }
