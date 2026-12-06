@@ -153,7 +153,7 @@ const API = {
   apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
   apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
   apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
-  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache, apiDenEdit: apiDenEdit
+  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache, apiDenEdit: apiDenEdit, apiAdminBulk: apiAdminBulk
 };
 function doPost(e) {
   let out;
@@ -869,4 +869,62 @@ function apiDenEdit(pw, id, points, reason) {
     log_(sc.who, sc.label, m, '수정', r['항목'], r['날짜'] + ' · ' + before + ' → ' + pt + '점 · ' + reason);
     return true;
   });
+}
+
+/* ───────── 8. 선생님 한꺼번에 넣기 (지난 기록·못 체크한 아이들) ───────── */
+function appendMany_(n, objs) {
+  if (!objs.length) return;
+  dropCache_(n);
+  const sh = sh_(n), h = HEADERS[n];
+  sh.getRange(sh.getLastRow() + 1, 1, objs.length, h.length)
+    .setValues(objs.map(function (o) { return h.map(function (k) { return o[k] === undefined ? '' : String(o[k]); }); }));
+}
+// dept: 초중고등부 → code는 달란트 항목 코드 / 신우회 → code는 '예배' 또는 '모임'
+function apiAdminBulk(pw, dept, code, date, ids, points, memo) {
+  const sc = admin_(pw);
+  if (sc.depts.indexOf(dept) < 0) throw new Error('이 부서는 넣을 수 없어요.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('날짜를 골라 주세요.');
+  if (date > today_()) throw new Error('앞으로 올 날짜는 넣을 수 없어요.');
+  if (!ids || !ids.length) throw new Error('넣을 사람을 골라 주세요.');
+  memo = String(memo || '').trim().slice(0, 200);
+  return locked_(function () {
+    const mem = rows_(S.MEM), out = { added: [], skipped: [] }, logs = [], recs = [];
+    if (dept === DEN_DEPT) {
+      const it = rows_(S.ITEM).find(function (i) { return i['코드'] === code; });
+      if (!it) throw new Error('항목을 골라 주세요.');
+      let pt = Number(it['점수']);
+      if (code === 'T5' && points !== '' && points !== null && points !== undefined && !isNaN(Number(points))) pt = Number(points);
+      const dens = rows_(S.DEN).slice();
+      ids.forEach(function (id, k) {
+        const m = mem.find(function (x) { return x.ID === String(id); });
+        try { canTouch_(sc, m); if (m['부서'] !== DEN_DEPT) throw new Error('초중고등부가 아니에요'); checkDen_(m, it, date, dens, true); }
+        catch (e) { out.skipped.push((m ? m['이름'] : id) + ' — ' + e.message); return; }
+        const r = { ID: uid_('D') + k, '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
+          '점수': pt, '상태': '승인', '입력자': '교사', '입력시각': now_(), '메모': memo };
+        recs.push(r); dens.push(r); out.added.push(m['이름']);
+        logs.push(logObj_(sc, m, '선생님 입력', it['항목'], date + ' · ' + (pt > 0 ? '+' : '') + pt + '점 (한꺼번에)' + (memo ? ' · ' + memo : '')));
+      });
+      appendMany_(S.DEN, recs);
+    } else {
+      const kind = ATT_KINDS.indexOf(code) >= 0 ? code : '예배';
+      const att = rows_(S.ATT);
+      ids.forEach(function (id, k) {
+        const m = mem.find(function (x) { return x.ID === String(id); });
+        try { canTouch_(sc, m); if (m['부서'] !== dept) throw new Error(dept + '가 아니에요'); }
+        catch (e) { out.skipped.push((m ? m['이름'] : id) + ' — ' + e.message); return; }
+        if (att.concat(recs).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === date && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; })) {
+          out.skipped.push(m['이름'] + ' — 이미 들어가 있어요'); return;
+        }
+        const r = { ID: uid_('A') + k, '날짜': date, '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '상태': '승인', '입력시각': now_(), '처리': '선생님', '종류': kind };
+        recs.push(r); out.added.push(m['이름']);
+        logs.push(logObj_(sc, m, '선생님 입력', kind + ' 출석', date + ' (한꺼번에)'));
+      });
+      appendMany_(S.ATT, recs);
+    }
+    try { ensureSheet_(S.LOG); appendMany_(S.LOG, logs); } catch (e) {}
+    return out;
+  });
+}
+function logObj_(sc, m, action, item, detail) {
+  return { '시각': now_(), '누가': sc.who, '권한': sc.label, '대상': m['이름'], '부서': m['부서'], '동작': action, '항목': item || '', '내용': detail || '' };
 }

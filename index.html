@@ -74,6 +74,11 @@
   #qrbox{display:flex;justify-content:center;padding:10px;background:#fff}
   #qrbig{position:fixed;inset:0;background:#fff;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
   #qrbig.on{display:flex}
+  .picks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .pick{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:11px 4px;font-family:inherit;font-size:14px;font-weight:700;color:var(--ink)}
+  .pick.on{border-color:var(--main);background:var(--main);color:#fff}
+  .pick.done{background:#f1faf6;border-color:#bfe5d6;color:var(--ok)}
+  .pick small{display:block;font-size:10.5px;font-weight:600;opacity:.8}
   .remrow{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
   .remchk{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:var(--ink);font-weight:700;font-size:14px}
   .remchk input{width:auto;transform:scale(1.2)}
@@ -195,7 +200,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
-const AD_ACT = ['apiDenEdit', 'apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+const AD_ACT = ['apiAdminBulk', 'apiDenEdit', 'apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
 let BUSY = 0;
 function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
@@ -508,6 +513,49 @@ function bookView() {
       '<p class="muted">예 = 예배, 모 = 모임, 주황색은 확인 대기. 이름 옆 숫자는 지금까지 전체 횟수예요.</p>' + csvBtn() + '</div>';
   }
   return html;
+}
+// 선생님: 날짜·항목을 고르고 학생 이름을 눌러 한꺼번에 넣기 (지난 기록, 당일 못 체크한 아이들)
+let BULK = { d: '', c: '', sel: {} };
+function bulkCard() {
+  const dept = BOOK.dept || (AD.scope.depts.includes('초중고등부') ? '초중고등부' : AD.scope.depts[0]), isDen = dept === '초중고등부';
+  if (!BULK.d) BULK.d = wk(kst().date);
+  const opts = isDen ? AD.items.map(i => ({ c: i.code, n: (ICON[i.code] || '') + ' ' + (SHORT[i.code] || i.name), pt: i.pt })) : [{ c: '예배', n: '⛪ 예배' }, { c: '모임', n: '🤝 모임' }];
+  if (!opts.some(o => o.c === BULK.c)) { BULK.c = opts[0].c; BULK.sel = {}; }
+  const ms = AD.members.map((m, i) => Object.assign({ _i: i }, m))
+    .filter(m => m.dept === dept && m.status !== '비활성' && (m.role !== '교사' || AD.scope.super))
+    .sort((a, b) => (a.role === '교사') - (b.role === '교사') || (a.role === '교사' ? a._i - b._i : (a.name < b.name ? -1 : 1)));
+  const recs = isDen ? AD.table.den : AD.table.att;
+  const done = id => recs.some(r => r[0] === id && r[1] === BULK.d && r[2] === BULK.c);
+  const n = Object.keys(BULK.sel).filter(k => BULK.sel[k]).length, cur = opts.find(o => o.c === BULK.c);
+  const old = BULK.d < AD.table.from;
+  return '<div class="card" style="border:2px solid var(--gold)"><h3>📝 ' + esc(dept) + ' 한꺼번에 넣기</h3>' +
+    '<p class="muted" style="margin:0 0 8px">날짜와 항목을 고르고 이름을 눌러요. 지난 기록이나 그날 체크 못 한 아이들을 넣을 때 써요. 바로 승인되고 기록로그에 남아요.</p>' +
+    '<label>날짜</label><div class="row"><input id="bDate" type="date" max="' + kst().date + '" value="' + BULK.d + '" onchange="BULK.d=this.value;BULK.sel={};renderAdmin()">' +
+    '<button class="btn sm sub" style="flex:0 0 auto" onclick="BULK.d=addD(wk(BULK.d),-7);BULK.sel={};renderAdmin()">◀ 지난 주일</button>' +
+    '<button class="btn sm sub" style="flex:0 0 auto" onclick="BULK.d=wk(kst().date);BULK.sel={};renderAdmin()">이번 주일</button></div>' +
+    '<label>항목</label><div class="seg">' + opts.map(o => '<button class="' + (o.c === BULK.c ? 'on' : '') + '" onclick="BULK.c=\'' + o.c + '\';BULK.sel={};renderAdmin()">' + esc(o.n) + (o.pt !== undefined ? ' ' + (o.c === 'T5' ? '+@' : (o.pt > 0 ? '+' : '') + o.pt) : '') + '</button>').join('') + '</div>' +
+    (BULK.c === 'T5' ? '<label>특별행사 점수</label><input id="bPt" type="number" inputmode="numeric" value="' + ((AD.items.find(i => i.code === 'T5') || {}).pt || 10) + '">' : '') +
+    (isDen ? '<label>메모 (선택)</label><input id="bMemo" placeholder="예: 당일 휴대폰이 없어 선생님이 대신 입력">' : '') +
+    '<div class="picks">' + ms.map(m => done(m.id)
+      ? '<button class="pick done" disabled>✓ ' + esc(m.name) + '<small>이미 있음</small></button>'
+      : '<button class="pick' + (BULK.sel[m.id] ? ' on' : '') + '" onclick="bulkPick(this,\'' + m.id + '\')">' + esc(m.name) + (m.role === '교사' ? '<small>교사</small>' : '') + '</button>').join('') + '</div>' +
+    (old ? '<p class="muted">이 날짜는 12주보다 오래돼서 ✓ 표시가 안 보일 수 있어요. 이미 있는 사람은 넣을 때 알아서 빠져요.</p>' : '') +
+    '<div class="row"><button class="btn sub" onclick="bulkAll()">모두 선택</button><button class="btn" id="bGo" onclick="bulkGo()">' + bulkLabel(n, cur) + '</button></div></div>';
+}
+function bulkLabel(n, cur) { return n ? '선택한 ' + n + '명 넣기' : '이름을 골라 주세요'; }
+function bulkPick(el, id) { BULK.sel[id] = !BULK.sel[id]; el.classList.toggle('on', BULK.sel[id]); $('#bGo').textContent = bulkLabel(Object.keys(BULK.sel).filter(k => BULK.sel[k]).length); }
+function bulkAll() { document.querySelectorAll('.pick:not(.done)').forEach(b => { const id = (b.getAttribute('onclick') || '').match(/'([^']+)'\)/); if (id) { BULK.sel[id[1]] = true; b.classList.add('on'); } }); $('#bGo').textContent = bulkLabel(Object.keys(BULK.sel).filter(k => BULK.sel[k]).length); }
+async function bulkGo() {
+  const ids = Object.keys(BULK.sel).filter(k => BULK.sel[k]);
+  if (!ids.length) return toast('이름을 골라 주세요');
+  const dept = BOOK.dept || AD.scope.depts[0];
+  if (BULK.d !== wk(BULK.d) && !await ask(BULK.d + '은(는) 주일이 아니에요. 그래도 이 날짜로 넣을까요?')) return;
+  try {
+    const r = await call('apiAdminBulk', ADMIN, dept, BULK.c, BULK.d, ids, $('#bPt') ? $('#bPt').value : '', $('#bMemo') ? $('#bMemo').value : '');
+    BULK.sel = {}; renderAdmin();
+    if (r.skipped.length) ask(r.added.length + '명 넣었어요.\n\n빠진 사람 ' + r.skipped.length + '명:\n' + r.skipped.join('\n'), { okOnly: true, ok: '확인' });
+    else toast(r.added.length + '명 넣었어요 ✓');
+  } catch (e) { toast(e); }
 }
 // 기록로그: 누가 언제 무엇을 신청·승인·수정했는지
 let LOGF = '전체', LOGN = 20;
@@ -1034,7 +1082,7 @@ function renderAdmin() {
   if (TAB === 'den') {
     const st = AD.members.filter(m => m.dept === '초중고등부' && m.status !== '비활성');
     const today = kst().date;
-    v.innerHTML = '<div id="stuStats"></div><div class="card"><h3>선생님이 넣기</h3>' +
+    v.innerHTML = '<div id="stuStats"></div><button class="btn acc" style="margin:0 0 12px" onclick="BOOK.dept=\'초중고등부\';go(\'book\')">📝 여러 명 한꺼번에 넣기 (출석부 탭)</button><div class="card"><h3>한 명씩 넣기</h3>' +
       '<label>이름</label><select id="tMem" onchange="tItemChange()">' + st.map(m => '<option value="' + m.id + '">' + esc(m.name) + (m.role === '교사' ? ' (교사)' : '') + '</option>').join('') + '</select>' +
       '<label>항목</label><select id="tItem" onchange="tItemChange()">' + AD.items.map(i => '<option value="' + i.code + '">' + esc(i.name) + ' (' + (i.pt > 0 ? '+' : '') + i.pt + ')' + (i.by === '학생' ? ' · 학생입력' : '') + '</option>').join('') + '</select>' +
       '<div id="tPtWrap" class="hide"><label>특별행사 점수 (기본 ' + ((AD.items.find(i => i.code === 'T5') || {}).pt || 10) + ')</label><input id="tPt" type="number" inputmode="numeric" placeholder="비우면 기본 점수"></div><div id="tPledge"></div>' +
@@ -1056,7 +1104,7 @@ function renderAdmin() {
       '<label>링크</label><input id="kLink" placeholder="https://open.kakao.com/..."><button class="btn" onclick="addKakao()">카톡방 추가</button></div>') +
       '<div class="card"><h3>올린 공지</h3>' + (AD.notices.length ? '<ul class="list">' + AD.notices.map(n => '<li><span class="tag">' + esc(n.dept) + '</span>' + (n.pub ? '<span class="tag acc">첫 화면</span>' : '') + '<b>' + esc(n.title) + '</b> <span class="muted">' + esc(n.date) + '</span>' + (n.show ? '' : ' <span class="tag no">내림</span>') + '<div style="white-space:pre-wrap" class="muted">' + esc(n.body) + '</div>' + (n.link ? '<div class="muted">🔗 ' + esc(n.link) + '</div>' : '') + '<div class="row" style="margin-top:6px"><button class="btn sm sub" onclick="noticeShow(\'' + n.id + '\',' + (n.show ? 'false' : '\'Y\'') + ')">' + (n.show ? '내리기' : '다시 올리기') + '</button><button class="btn sm sub" onclick="shareAd(AD.notices.find(x=>x.id===\'' + n.id + '\'))">카톡용 복사</button></div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
-  if (TAB === 'book') v.innerHTML = bookView() + logCard();
+  if (TAB === 'book') v.innerHTML = bulkCard() + bookView() + logCard();
   if (TAB === 'pray') {
     v.innerHTML = '<div class="card"><h3>기도제목 · 고민</h3><p class="muted">‘선생님만’ 표시는 본인이 비공개로 올린 거예요. 따로 나누지 말아 주세요.</p>' + (AD.prays.length ? '<ul class="list">' + AD.prays.map(p => '<li><span class="tag">' + esc(p.dept) + '</span><b>' + esc(p.name) + '</b> <span class="muted">' + esc(p.date) + '</span> ' + (p.pub ? '' : '<span class="tag wait">선생님만</span>') + '<div style="white-space:pre-wrap">' + esc(p.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
