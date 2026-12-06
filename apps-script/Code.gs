@@ -11,7 +11,7 @@
 const TZ = 'Asia/Seoul';
 const S = {
   SET: '설정', TIME: '예배시간', MEM: '회원', ATT: '출석',
-  ITEM: '달란트항목', DEN: '달란트', NOTICE: '공지', PRAY: '기도제목', KAKAO: '카톡방'
+  ITEM: '달란트항목', DEN: '달란트', NOTICE: '공지', PRAY: '기도제목', KAKAO: '카톡방', LOG: '기록로그'
 };
 const HEADERS = {
   '설정': ['항목', '값', '설명'],
@@ -23,6 +23,7 @@ const HEADERS = {
   '달란트': ['ID', '날짜', '회원ID', '이름', '코드', '항목', '점수', '상태', '입력자', '입력시각', '메모'],
   '공지': ['ID', '날짜', '부서', '제목', '내용', '게시', '링크'],
   '카톡방': ['ID', '이름', '부서', '링크'],
+  '기록로그': ['시각', '누가', '권한', '대상', '부서', '동작', '항목', '내용'],
   '기도제목': ['ID', '날짜', '회원ID', '이름', '부서', '내용', '공개']
 };
 const ALL_DEPTS = ['신우회', '초중고등부'];
@@ -152,7 +153,7 @@ const API = {
   apiDen: apiDen, apiPray: apiPray, apiProfile: apiProfile, apiQr: apiQr,
   apiAdmin: apiAdmin, apiAdminStats: apiAdminStats, apiDecide: apiDecide, apiAdminDen: apiAdminDen, apiTithe: apiTithe,
   apiNotice: apiNotice, apiNoticeShow: apiNoticeShow, apiMemberStatus: apiMemberStatus, apiResetPin: apiResetPin,
-  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache
+  apiKakao: apiKakao, apiKakaoDel: apiKakaoDel, apiSaveMember: apiSaveMember, apiClearCache: apiClearCache, apiDenEdit: apiDenEdit
 };
 function doPost(e) {
   let out;
@@ -283,8 +284,15 @@ function me_(id, pin) {
   return m;
 }
 // 관리자 권한: 최고 관리자는 전부, 초중고등부/신우회 관리자는 자기 공간만
+// 관리자 요청은 '비밀번호\u0001이름' 형태로 온다 (이름은 기록로그용)
 function admin_(pw) {
-  const st = settings_(), p = String(pw || '');
+  const parts = String(pw || '').split('\u0001');
+  const sc = adminScope_(parts[0]);
+  sc.who = String(parts[1] || '').trim().slice(0, 20) || sc.label;
+  return sc;
+}
+function adminScope_(p) {
+  const st = settings_();
   if (p && (p === st['최고관리자비밀번호'] || p === st['관리자비밀번호']))
     return { super: true, limited: false, label: '최고 관리자', spaces: ['school', 'sinwoo'], depts: ALL_DEPTS.slice() };
   if (p && p === st['목사님비밀번호'])
@@ -292,6 +300,26 @@ function admin_(pw) {
   if (p && p === st['초중고등부관리자비밀번호']) return { super: false, limited: false, label: '초중고등부 관리자', spaces: ['school'], depts: SPACES.school.depts.slice() };
   if (p && p === st['신우회관리자비밀번호']) return { super: false, limited: false, label: '신우회 관리자', spaces: ['sinwoo'], depts: SPACES.sinwoo.depts.slice() };
   throw new Error('관리자 비밀번호가 맞지 않아요.');
+}
+// 기록로그: 신청·승인·반려·수정·선생님 입력·십일조를 모두 남긴다
+// 시트가 아직 없으면 (setup 전) 만들어 둔다
+function ensureSheet_(n) {
+  const ss = SpreadsheetApp.getActive();
+  if (ss.getSheetByName(n)) return;
+  const sh = ss.insertSheet(n);
+  sh.getRange('A:Z').setNumberFormat('@');
+  sh.getRange(1, 1, 1, HEADERS[n].length).setValues([HEADERS[n]]).setFontWeight('bold').setBackground('#e8eef7');
+  sh.setFrozenRows(1);
+}
+function log_(who, role, m, action, item, detail) {
+  try { ensureSheet_(S.LOG); } catch (e) { return; }
+  append_(S.LOG, { '시각': now_(), '누가': who, '권한': role, '대상': m ? m['이름'] : '', '부서': m ? m['부서'] : '',
+    '동작': action, '항목': item || '', '내용': detail || '' });
+}
+// 선생님 기록(역할 '교사')은 최고 관리자만 승인·수정할 수 있다
+function canTouch_(sc, m) {
+  if (!m || sc.depts.indexOf(m['부서']) < 0) throw new Error('이 관리자 권한으로는 처리할 수 없는 기록이 있어요.');
+  if (m['역할'] === '교사' && !sc.super) throw new Error('선생님 기록은 최고 관리자만 처리할 수 있어요.');
 }
 // 공지·카톡방 대상: 부서 이름 또는 공간 이름
 function targets_(sc) {
@@ -322,11 +350,14 @@ function attCount_(m, att, den) {
 function attKind_(att, id, kind) {
   return att.filter(function (r) { return r['회원ID'] === id && r['상태'] === '승인' && (r['종류'] || '예배') === kind; }).length;
 }
+// 학생은 잔액 많은 순, 선생님은 맨 뒤에 시트 순서대로 (이명지 → 구자윤 → 최희주)
 function board_(mem, den) {
-  return mem.filter(function (m) { return m['부서'] === DEN_DEPT && m['상태'] !== '비활성'; })
-    .map(function (m) {
-      return { id: m.ID, name: m['이름'], role: m['역할'], bal: bal_(den.filter(function (r) { return r['회원ID'] === m.ID; })) };
+  const all = mem.filter(function (m) { return m['부서'] === DEN_DEPT && m['상태'] !== '비활성'; })
+    .map(function (m, i) {
+      return { id: m.ID, name: m['이름'], role: m['역할'], i: i, bal: bal_(den.filter(function (r) { return r['회원ID'] === m.ID; })) };
     });
+  return all.filter(function (b) { return b.role !== '교사'; }).sort(function (a, b) { return b.bal - a.bal || a.i - b.i; })
+    .concat(all.filter(function (b) { return b.role === '교사'; }));
 }
 // 주별 점수(최근 8주) + 분류별 합계 — 승인된 것만
 function cat_(code) {
@@ -353,7 +384,8 @@ function apiAdminStats(pw, id) {
   const m = memberIn_(admin_(pw), id);
   const den = rows_(S.DEN).filter(function (r) { return r['회원ID'] === m.ID; });
   return { name: m['이름'], balance: bal_(den), stats: stats_(den),
-    history: den.slice(-30).reverse().map(function (r) { return { date: r['날짜'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'] }; }) };
+    role: m['역할'],
+    history: den.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'] }; }) };
 }
 function checkDen_(m, it, date, dens, byTeacher, skipAfter) {
   const t = today_();
@@ -474,6 +506,8 @@ function apiMy(id, pin) {
       board: board_(rows_(S.MEM), all).map(function (b) { return { name: b.name, role: b.role, bal: b.bal }; }),
       bands: st['목표구간'] || '',
       stats: stats_(den),
+      guide: rows_(S.ITEM).filter(function (i) { return i['사용'] !== 'N'; })
+        .map(function (i) { return { code: i['코드'], name: i['항목'], pt: Number(i['점수']), by: i['입력'], link: i['연결예배'] || '', wmax: i['주최대'], day: i['가능요일'], note: i['기록'] === 'Y' }; }),
       // 내 기록표용: [날짜, 코드, 점수, 상태(1 승인 / 0 대기)] — 반려는 뺌
       all: den.filter(function (r) { return r['상태'] !== '반려'; })
         .map(function (r) { return [r['날짜'], r['코드'], Number(r['점수']) || 0, r['상태'] === '승인' ? 1 : 0]; }),
@@ -504,6 +538,7 @@ function apiCheckIn(id, pin, date, kind) {
     if (rows_(S.ATT).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === date && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; }))
       throw new Error('이 날짜 ' + kind + ' 출석은 이미 체크했어요.');
     append_(S.ATT, { ID: uid_('A'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '상태': '대기', '입력시각': now_(), '종류': kind });
+    log_(m['이름'], '본인', m, '신청', kind + ' 출석', date);
     return true;
   });
 }
@@ -523,6 +558,7 @@ function apiDen(id, pin, code, date, memo) {
     checkDen_(m, it, date, rows_(S.DEN), false);
     append_(S.DEN, { ID: uid_('D'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
       '점수': it['점수'], '상태': '대기', '입력자': '본인', '입력시각': now_(), '메모': memo });
+    log_(m['이름'], '본인', m, '신청', it['항목'], date + ' · +' + it['점수'] + '점' + (memo ? ' · ' + memo : ''));
     return true;
   });
 }
@@ -558,7 +594,7 @@ function apiAdmin(pw) {
   const inD = function (d) { return sc.depts.indexOf(d) >= 0; };
   const st = settings_();
   const mem = rows_(S.MEM).filter(function (m) { return inD(m['부서']); });
-  const ids = {}; mem.forEach(function (m) { ids[m.ID] = true; });
+  const ids = {}, teacherIds = {}; mem.forEach(function (m) { ids[m.ID] = true; if (m['역할'] === '교사') teacherIds[m.ID] = true; });
   const att = rows_(S.ATT).filter(function (r) { return ids[r['회원ID']]; });
   const den = rows_(S.DEN).filter(function (r) { return ids[r['회원ID']]; });
   const crit = Number(st['정착기준'] || 3);
@@ -571,12 +607,14 @@ function apiAdmin(pw) {
   const tithe = den.filter(function (r) { return r['코드'] === 'TITHE'; }).map(function (r) { return r['날짜'].slice(0, 7); });
   const tg = targets_(sc), today = today_();
   return {
-    scope: { super: sc.super, limited: !!sc.limited, label: sc.label, depts: sc.depts, targets: tg },
+    logs: (function () { try { ensureSheet_(S.LOG); } catch (e) {} return rows_(S.LOG); })().filter(function (l) { return sc.depts.indexOf(l['부서']) >= 0; }).slice(-150).reverse()
+      .map(function (l) { return [l['시각'], l['누가'], l['권한'], l['대상'], l['부서'], l['동작'], l['항목'], l['내용']]; }),
+    scope: { super: sc.super, limited: !!sc.limited, who: sc.who, label: sc.label, depts: sc.depts, targets: tg },
     crit: crit,
     today: today,
     pendAtt: att.filter(function (r) { return r['상태'] === '대기'; })
       .map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], dept: r['부서'], kind: r['종류'] || '예배', at: r['입력시각'] }; }),
-    pendDen: den.filter(function (r) { return r['상태'] === '대기'; })
+    pendDen: den.filter(function (r) { return r['상태'] === '대기' && (sc.super || !teacherIds[r['회원ID']]); })
       .map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), at: r['입력시각'], memo: r['메모'] }; }),
     members: members,
     settle: members.filter(function (m) { return m.status === '새가족' && m.att >= crit; }),
@@ -585,7 +623,7 @@ function apiAdmin(pw) {
     board: inD(DEN_DEPT) ? board_(mem, den) : [],
     bands: st['목표구간'] || '',
     lastTithe: tithe.length ? tithe.sort().pop() : '',
-    recentDen: den.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'] }; }),
+    recentDen: den.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], item: r['항목'], pt: Number(r['점수']), status: r['상태'], by: r['입력자'], memo: r['메모'], teacher: !!teacherIds[r['회원ID']] }; }),
     recentAtt: att.slice(-30).reverse().map(function (r) { return { id: r.ID, date: r['날짜'], name: r['이름'], dept: r['부서'], kind: r['종류'] || '예배', status: r['상태'], by: r['처리'] }; }),
     notices: rows_(S.NOTICE).filter(function (n) { return tg.indexOf(n['부서']) >= 0; }).reverse().slice(0, 40)
       .map(function (n) { return { id: n.ID, date: n['날짜'], dept: n['부서'], title: n['제목'], body: n['내용'], link: n['링크'], show: n['게시'] !== 'N', pub: n['게시'] === 'P' }; }),
@@ -618,10 +656,14 @@ function apiDecide(pw, kind, ids, status) {
     (ids || []).forEach(function (id) {
       const r = all.find(function (x) { return x.ID === String(id); });
       const m = r && mem.find(function (x) { return x.ID === r['회원ID']; });
-      if (!m || sc.depts.indexOf(m['부서']) < 0) throw new Error('이 관리자 권한으로는 처리할 수 없는 기록이 있어요.');
+      canTouch_(sc, m);
       const p = { '상태': status };
       if (kind === 'att') p['처리'] = now_();
       patch_(n, id, p);
+      const was = r['상태'];
+      log_(sc.who, sc.label, m, was === '승인' && status === '반려' ? '취소' : status,
+        kind === 'att' ? (r['종류'] || '예배') + ' 출석' : r['항목'],
+        r['날짜'] + (kind === 'att' ? '' : ' · ' + r['점수'] + '점') + ' (' + was + ' → ' + status + ')');
     });
     return true;
   });
@@ -632,6 +674,7 @@ function apiAdminDen(pw, memberId, code, date, points, memo) {
   return locked_(function () {
     const m = memberIn_(sc, memberId);
     if (m['부서'] !== DEN_DEPT) throw new Error('초중고등부 회원을 골라 주세요.');
+    canTouch_(sc, m);
     const it = rows_(S.ITEM).find(function (i) { return i['코드'] === code; });
     if (!it) throw new Error('항목을 골라 주세요.');
     date = date || today_();
@@ -641,6 +684,7 @@ function apiAdminDen(pw, memberId, code, date, points, memo) {
     if (code === 'T5' && !pt) throw new Error('특별행사는 줄 점수를 적어 주세요.');
     append_(S.DEN, { ID: uid_('D'), '날짜': date, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
       '점수': pt, '상태': '승인', '입력자': '교사', '입력시각': now_(), '메모': memo || '' });
+    log_(sc.who, sc.label, m, '선생님 입력', it['항목'], date + ' · ' + (pt > 0 ? '+' : '') + pt + '점' + (memo ? ' · ' + memo : ''));
     return true;
   });
 }
@@ -662,6 +706,7 @@ function apiTithe(pw) {
         append_(S.DEN, { ID: uid_('D'), '날짜': today_(), '회원ID': m.ID, '이름': m['이름'], '코드': 'TITHE', '항목': '십일조',
           '점수': -cut, '상태': '승인', '입력자': '자동', '입력시각': now_(), '메모': month + ' 십일조 (' + b + ' → ' + (b - cut) + ')' });
         done.push(m['이름'] + ' -' + cut);
+        log_(sc.who, sc.label, m, '십일조', '십일조', month + ' · ' + b + ' → ' + (b - cut));
       }
     });
     return done;
@@ -725,6 +770,7 @@ function apiQr(id, pin, token, kind) {
       checkDen_(m, it, t, rows_(S.DEN), false, true);
       append_(S.DEN, { ID: uid_('D'), '날짜': t, '회원ID': m.ID, '이름': m['이름'], '코드': it['코드'], '항목': it['항목'],
         '점수': it['점수'], '상태': '승인', '입력자': 'QR', '입력시각': now_() });
+      log_(m['이름'], 'QR', m, 'QR 출석', it['항목'], t + ' · +' + it['점수'] + '점');
       return { msg: '학생예배 출석 +' + it['점수'] + ' 달란트! 예배 잘 드려요 🙏' };
     }
     kind = ATT_KINDS.indexOf(kind) >= 0 ? kind : '예배';
@@ -733,6 +779,7 @@ function apiQr(id, pin, token, kind) {
     if (rows_(S.ATT).some(function (r) { return r['회원ID'] === m.ID && r['날짜'] === t && (r['종류'] || '예배') === kind && r['상태'] !== '반려'; }))
       throw new Error('오늘 ' + kind + ' 출석은 이미 했어요 😊');
     append_(S.ATT, { ID: uid_('A'), '날짜': t, '회원ID': m.ID, '이름': m['이름'], '부서': m['부서'], '상태': '승인', '입력시각': now_(), '처리': 'QR', '종류': kind });
+    log_(m['이름'], 'QR', m, 'QR 출석', kind + ' 출석', t);
     return { msg: kind + ' 출석 완료! 반가워요 🙌' };
   });
 }
@@ -790,4 +837,24 @@ function checkWindow_(timeName, space, what) {
     return (now >= addMin_(s, -before) && now < s) || (now >= e && now <= addMin_(e, after));
   });
   if (!ok) throw new Error(what + '은(는) ' + txt + '에만 인증할 수 있어요.');
+}
+
+/* ───────── 7. 선생님이 학생 점수 고치기 (기록로그에 남음) ───────── */
+function apiDenEdit(pw, id, points, reason) {
+  const sc = admin_(pw);
+  return locked_(function () {
+    const r = rows_(S.DEN).find(function (x) { return x.ID === String(id); });
+    if (!r) throw new Error('기록을 찾을 수 없어요.');
+    const m = rows_(S.MEM).find(function (x) { return x.ID === r['회원ID']; });
+    canTouch_(sc, m);
+    if (r['코드'] === 'TITHE') throw new Error('십일조 기록은 고칠 수 없어요.');
+    const pt = Number(points);
+    if (points === '' || isNaN(pt) || Math.abs(pt) > 100) throw new Error('점수를 숫자로 적어 주세요 (-100 ~ 100).');
+    reason = String(reason || '').trim().slice(0, 100);
+    if (!reason) throw new Error('고치는 이유를 적어 주세요.');
+    const before = Number(r['점수']);
+    patch_(S.DEN, id, { '점수': pt, '메모': (r['메모'] ? r['메모'] + ' / ' : '') + '수정 ' + before + '→' + pt + ' (' + reason + ')' });
+    log_(sc.who, sc.label, m, '수정', r['항목'], r['날짜'] + ' · ' + before + ' → ' + pt + '점 · ' + reason);
+    return true;
+  });
 }

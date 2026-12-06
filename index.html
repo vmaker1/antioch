@@ -174,7 +174,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const API_URL = 'https://script.google.com/macros/s/AKfycbz7W2g4T5tMVx0EpW_MuUtA292ka7wfoeffl9td5_KPW6sotrMIbp5p1GXck4bIqdVOcw/exec';
 /* ▲▲ ------------------------------------------------------------------ ▲▲ */
 const MY_ACT = ['apiDen', 'apiCheckIn', 'apiPray', 'apiProfile', 'apiQr'];
-const AD_ACT = ['apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
+const AD_ACT = ['apiDenEdit', 'apiClearCache', 'apiDecide', 'apiAdminDen', 'apiTithe', 'apiNotice', 'apiNoticeShow', 'apiMemberStatus', 'apiResetPin', 'apiKakao', 'apiKakaoDel', 'apiSaveMember'];
 let BUSY = 0;
 function busy(d) { BUSY += d; document.getElementById('bar').classList.toggle('on', BUSY > 0); }
 async function call(fn, ...args) {
@@ -444,8 +444,8 @@ function bookView() {
   if (!BOOK.dept || !depts.includes(BOOK.dept)) BOOK.dept = depts.includes('초중고등부') ? '초중고등부' : depts[0];
   if (!BOOK.w) BOOK.w = wk(kst().date);
   const T = AD.table, names = T.names || {};
-  const ms = AD.members.filter(m => m.dept === BOOK.dept && m.status !== '비활성')
-    .sort((a, b) => (a.role === '교사') - (b.role === '교사') || (a.name < b.name ? -1 : 1));
+  const ms = AD.members.map((m, i) => Object.assign({ _i: i }, m)).filter(m => m.dept === BOOK.dept && m.status !== '비활성')
+    .sort((a, b) => (a.role === '교사') - (b.role === '교사') || (a.role === '교사' ? a._i - b._i : (a.name < b.name ? -1 : 1)));
   let html = (depts.length > 1 ? '<div class="seg">' + depts.map(d => '<button class="' + (d === BOOK.dept ? 'on' : '') + '" onclick="BOOK.dept=\'' + d + '\';renderAdmin()">' + d + '</button>').join('') + '</div>' : '');
   if (BOOK.dept === '초중고등부') {
     html += '<div class="seg"><button class="' + (BOOK.mode === 'week' ? 'on' : '') + '" onclick="BOOK.mode=\'week\';renderAdmin()">한 주 자세히</button><button class="' + (BOOK.mode === 'sum' ? 'on' : '') + '" onclick="BOOK.mode=\'sum\';renderAdmin()">8주 한눈에</button></div>';
@@ -487,6 +487,20 @@ function bookView() {
       '<p class="muted">예 = 예배, 모 = 모임, 주황색은 확인 대기. 이름 옆 숫자는 지금까지 전체 횟수예요.</p>' + csvBtn() + '</div>';
   }
   return html;
+}
+// 기록로그: 누가 언제 무엇을 신청·승인·수정했는지
+let LOGF = '전체', LOGN = 20;
+function logCard() {
+  const L = (AD.logs || []).filter(l => l[4] === BOOK.dept);
+  const kinds = ['전체', '신청', '승인', '수정', '선생님 입력', '취소·반려'];
+  const f = L.filter(l => LOGF === '전체' || (LOGF === '취소·반려' ? ['취소', '반려'].includes(l[5]) : l[5] === LOGF)).slice(0, LOGN);
+  const cls = a => a === '승인' || a === 'QR 출석' ? 'ok' : a === '반려' || a === '취소' ? 'no' : a === '수정' ? 'acc' : a === '신청' ? 'wait' : '';
+  return '<div class="card"><h3>📜 기록로그</h3><p class="muted">신청·승인·반려·수정·선생님 입력·십일조가 모두 남아요. 지울 수 없어요.</p>' +
+    '<div class="seg">' + kinds.map(k => '<button class="' + (k === LOGF ? 'on' : '') + '" onclick="LOGF=\'' + k + '\';renderAdmin()">' + k + '</button>').join('') + '</div>' +
+    (f.length ? '<ul class="list">' + f.map(l => '<li><span class="tag ' + cls(l[5]) + '">' + esc(l[5]) + '</span><b>' + esc(l[3]) + '</b> ' + esc(l[6]) +
+      '<div class="muted" style="font-size:12.5px">' + esc(l[7]) + '</div><div class="muted" style="font-size:11.5px">' + esc(l[0]) + ' · ' + esc(l[1]) + (l[2] && l[2] !== l[1] ? ' (' + esc(l[2]) + ')' : '') + '</div></li>').join('') + '</ul>'
+      : '<p class="muted">아직 기록이 없어요.</p>') +
+    (L.length > LOGN ? '<button class="btn sub" onclick="LOGN+=30;renderAdmin()">더 보기</button>' : '') + '</div>';
 }
 function csvBtn() { return '<button class="btn sub" onclick="downloadCsv()">📥 엑셀로 내려받기</button>'; }
 function downloadCsv() {
@@ -586,6 +600,37 @@ function noteAsk() {
   });
 }
 
+// 학생·신우 안내 페이지
+function guideHtml() {
+  const W = BOOT.win || { before: 10, after: 20 };
+  const when = rule => '<p class="muted" style="margin:0">' + rule + '</p>';
+  const common = '<div class="card"><h3>⏰ 언제 인증하나요?</h3>' +
+    '<p>예배 인증은 <b>예배 시작 ' + W.before + '분 전부터 시작 전까지</b>, 또는 <b>예배가 끝나고 ' + W.after + '분 안</b>에만 할 수 있어요.</p>' +
+    '<p>교회에 띄워 둔 <b>오늘의 QR</b>을 찍어도 출석이 돼요. QR은 매일 바뀌어요.</p>' +
+    '<p>📵 예배 시간에는 앱이 잠겨요. 휴대폰은 가방에 넣고 예배에 집중해요.</p></div>';
+  if (!MY.den) {
+    const sw = BOOT.sw || {};
+    return '<div class="card"><h3>📘 신우회 출석 안내</h3>' +
+      '<ul class="list"><li><b>⛪ 예배 출석</b>' + when(winOf(sw['예배']) ? winOf(sw['예배']).txt : '그날 언제든') + '</li>' +
+      '<li><b>🤝 모임 출석</b>' + when(winOf(sw['모임']) ? winOf(sw['모임']).txt : '모임이 있는 날 언제든') + '</li></ul>' +
+      '<p class="muted">인증하면 담당자가 확인한 뒤 출석으로 들어가요. 처음 온 분은 출석 ' + MY.crit + '번이 채워지면 담당자에게 연결돼요.</p></div>' + common;
+  }
+  const G = MY.den.guide || [], self = G.filter(i => i.by === '학생'), teach = G.filter(i => i.by !== '학생');
+  const row = i => '<tr><th>' + (ICON[i.code] || '✨') + ' ' + esc(i.name) + '</th><td class="t">' + (i.code === 'T5' ? '+@' : (i.pt > 0 ? '+' : '') + i.pt) + '</td><td style="text-align:left;white-space:normal">' +
+    [i.link && winOf(i.link) ? winOf(i.link).txt : (i.day ? i.day + '요일' : ''), i.wmax ? '한 주 ' + i.wmax + '번까지' : '', i.note ? '한 줄 기록 필수' : ''].filter(Boolean).join(' · ') + '</td></tr>';
+  const bands = String(MY.den.bands || '').split(',').filter(Boolean);
+  return '<div class="card"><h3>📘 달란트는 이렇게 모아요</h3><p>예배와 삶에서 하나님께 드린 시간을 달란트로 모아요. <b>한 주에 최대 45달란트</b>, 특별행사가 있으면 더 받을 수 있어요.</p></div>' +
+    '<div class="card"><h3>🙋 내가 인증하는 것</h3>' + tblWrap('g1', '<tr><th>항목</th><th>점수</th><th>언제</th></tr>', self.map(row).join('')) +
+    '<p class="muted">큐티는 느낀 점을, 성경 읽기는 읽은 곳(예: 마태복음 5장)을 꼭 적어 주세요. 내용이 없으면 선생님이 점수를 고칠 수 있어요.</p></div>' +
+    '<div class="card"><h3>🧑‍🏫 선생님이 넣어 주는 것</h3>' + tblWrap('g2', '<tr><th>항목</th><th>점수</th><th>기준</th></tr>', teach.map(row).join('')) +
+    '<p class="muted">예배 준비는 찬양팀·방송팀이 준비 시간부터 함께 섬긴 날이에요. 졸면 한 번 주의를 받은 뒤부터 -2예요.</p></div>' +
+    common +
+    '<div class="card"><h3>✅ 인증한 다음에는</h3><p>인증한 건 <b>선생님이 확인</b>한 뒤에 잔액에 들어가요. 그 전에는 주황색 ‘대기’로 보여요.</p>' +
+    '<p>잘못 들어간 건 선생님이 고치거나 취소할 수 있어요. 누가 언제 무엇을 고쳤는지는 모두 기록으로 남아요.</p></div>' +
+    '<div class="card"><h3>💝 십일조와 목표</h3><p>매달 한 번 잔액의 <b>10%</b>를 십일조로 드려요 (소수점 아래는 버려요).</p>' +
+    (bands.length ? '<p>목표 구간: ' + bands.map(b => '<span class="tag acc">' + esc(b) + '</span>').join(' ') + ' — 달란트 은행 판에 색 띠로 보여요.</p>' : '') + '</div>';
+}
+
 /* ── 회원 화면 ── */
 async function memberHome() {
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
@@ -607,7 +652,7 @@ async function showMember(fresh) {
 }
 function memberTabs() {
   const t = [['home', '🏠', '홈'], ['check', '✅', MY.den ? '달란트' : '출석']];
-  t.push(['pray', '🙏', '기도제목'], ['me', '👤', '내 정보']);
+  t.push(['guide', '📘', '안내'], ['pray', '🙏', '기도제목'], ['me', '👤', '내 정보']);
   return t;
 }
 function go(t) { TAB = t; ADMIN ? renderAdmin() : renderMember(); window.scrollTo(0, 0); }
@@ -616,7 +661,7 @@ function renderMember() {
   const p = MY.profile, v = $('#app');
   if (TAB === 'home') {
     v.innerHTML = heroHtml() + nowHtml() +
-      '<div class="quick"><button onclick="go(\'check\')"><i>✅</i>' + (MY.den ? '인증하기' : '출석하기') + '</button><button onclick="go(\'check\');setTimeout(()=>{const t=$(\'#myTblCard\');t&&t.scrollIntoView()},50)"><i>📒</i>기록표</button><button onclick="go(\'pray\')"><i>🙏</i>기도제목</button>' +
+      '<div class="quick"><button onclick="go(\'check\')"><i>✅</i>' + (MY.den ? '인증하기' : '출석하기') + '</button><button onclick="go(\'guide\')"><i>📘</i>점수 안내</button><button onclick="go(\'pray\')"><i>🙏</i>기도제목</button>' +
       (MY.kakao[0] ? '<a href="' + esc(MY.kakao[0].link) + '" target="_blank"><i>💬</i>카톡방</a>' : '<button onclick="go(\'me\')"><i>👤</i>내 정보</button>') + '</div>' +
       (MY.kakao.length > 1 ? '<div class="card"><h3>💬 우리 카톡방</h3>' + MY.kakao.map(k => '<a class="kakao" href="' + esc(k.link) + '" target="_blank">💬 ' + esc(k.name) + ' 들어가기</a>').join('') + '</div>' : '') +
       (MY.den ? statsCard('📈 주별로 모은 달란트', MY.den.stats) + boardCard(MY.den.board, MY.den.bands, p.name) : '') +
@@ -636,6 +681,7 @@ function renderMember() {
         '<div class="card" id="myTblCard"><h3>📒 내 출석표</h3>' + myAttTable() + '</div>';
     }
   }
+  if (TAB === 'guide') v.innerHTML = guideHtml();
   if (TAB === 'pray') {
     v.innerHTML = '<div class="card"><h3>기도제목 · 고민 나누기</h3><textarea id="pText" placeholder="요즘 마음에 있는 것, 함께 기도받고 싶은 것을 적어 주세요"></textarea>' +
       '<label style="display:flex;align-items:center;color:var(--ink)"><input type="checkbox" id="pPub" class="chk">같은 부서 사람들과 나누기 (체크 안 하면 선생님만 봐요)</label>' +
@@ -684,15 +730,34 @@ function boardCard(board, bands, me) {
   const max = Math.max(200, ...board.map(b => b.bal));
   const bs = String(bands || '').split(',').map(x => x.split('-').map(Number)).filter(x => x.length === 2 && !isNaN(x[0]));
   const colors = ['#9aa3ad', '#e8b94a', '#e0755b'];
-  const rows = board.slice().sort((a, b) => b.bal - a.bal).map(b =>
+  const rows = board.slice().map(b =>
     '<div class="bar"' + (ADMIN && b.id ? ' style="cursor:pointer" onclick="showStats(\'' + b.id + '\')"' : '') + '>' + bs.map((x, i) => '<div class="band" style="left:' + (x[0] / max * 100) + '%;width:' + ((x[1] - x[0]) / max * 100) + '%;background:' + colors[i % 3] + '"></div>').join('') +
     '<div class="fill" style="width:' + Math.max(0, b.bal) / max * 100 + '%;' + (b.name === me ? 'background:#f2c58f' : '') + '"></div>' +
     '<span class="lbl">' + esc(b.name) + (b.role === '교사' ? ' 🧑‍🏫' : '') + '</span><span class="val">' + b.bal + '</span></div>').join('');
   return '<div class="card board"><h3>💰 달란트 은행</h3>' + rows + '<p class="muted">' + (ADMIN ? '이름을 누르면 그 사람의 주별 그래프가 나와요. ' : '친구들 것은 잔액만 보여요. 자세한 기록은 본인과 선생님만 봐요. ') + '색 띠는 목표 구간이고, 매달 한 번 잔액의 10%를 십일조로 드려요.</p></div>';
 }
-function histList(h) {
+function histList(h, extra) {
   if (!h.length) return '<p class="muted">아직 기록이 없어요.</p>';
-  return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + '</li>').join('') + '</ul>';
+  return '<ul class="list">' + h.map(r => '<li><span class="muted">' + esc(r.date) + '</span> ' + esc(r.item) + ' <b style="color:' + (r.pt < 0 ? 'var(--no)' : 'var(--ok)') + '">' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.by === '교사' ? ' <span class="tag">선생님</span>' : '') + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + (extra ? extra(r) : '') + '</li>').join('') + '</ul>';
+}
+// 선생님: 기록 고치기 / 취소 버튼
+const EDITS = [];
+function editBtns(r) {
+  if (r.by === '자동' || r.item === '십일조' || r.status === '반려' || (r.teacher && !AD.scope.super)) return '';
+  const k = EDITS.push(r) - 1;
+  return '<div class="row" style="margin-top:6px;gap:6px"><button class="btn sm sub" onclick="editDen(EDITS[' + k + '])">✏️ 점수 고치기</button>' +
+    (r.status === '승인' ? '<button class="btn sm sub" onclick="decide(\'den\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</div>';
+}
+async function editDen(r) {
+  const v = await ask((r.name ? r.name + ' · ' : '') + r.date + '\n' + r.item + ' (지금 ' + r.pt + '점)', {
+    html: '<label>바꿀 점수</label><input id="eePt" type="number" inputmode="numeric" value="' + r.pt + '">' +
+      '<label>고치는 이유 (기록로그에 남아요)</label><input id="eeWhy" placeholder="예: 큐티 내용이 없어 1점만 인정">',
+    ok: '고치기',
+    init: () => $('#eePt').focus(),
+    read: () => { const pt = $('#eePt').value.trim(), why = $('#eeWhy').value.trim(); if (pt === '' || isNaN(+pt)) { toast('점수를 숫자로 적어 주세요'); return undefined; } if (!why) { toast('고치는 이유를 적어 주세요'); return undefined; } return { pt: +pt, why: why }; }
+  });
+  if (!v) return;
+  try { await call('apiDenEdit', ADMIN, r.id, v.pt, v.why); toast('점수를 고쳤어요. 기록로그에 남았어요'); renderAdmin(); if ($('#stuStats') && $('#stuStats').innerHTML) $('#stuStats').innerHTML = ''; } catch (e) { toast(e); }
 }
 // 화면은 누르자마자 바꾸고, 저장은 뒤에서 한다. 실패하면 원래대로 되돌리고 알려 준다.
 function softRender() { if (VIEW === 'member' && ['home', 'check'].includes(TAB)) renderMember(); }
@@ -742,17 +807,23 @@ async function saveMe() {
 
 /* ── 선생님·관리자 ── */
 async function adminLogin() {
-  const pw = await ask('관리자 비밀번호를 넣어 주세요', { input: 'password' });
-  if (!pw) return;
-  ADMIN = pw;
-  try { await adminHome(); store('adm', pw); } catch (e) { ADMIN = null; }
+  const r = await ask('선생님·관리자 들어가기', {
+    html: '<label>이름 (기록로그에 남아요)</label><input id="aName" value="' + esc(load('admName') || '') + '" placeholder="예: 이명지">' +
+      '<label>관리자 비밀번호</label><input id="mVal" type="password" autocomplete="current-password">',
+    init: () => { ($('#aName').value ? $('#mVal') : $('#aName')).focus(); $('#mVal').onkeydown = e => { if (e.key === 'Enter') $('#mOk').click(); }; },
+    read: () => { const n = $('#aName').value.trim(), pw = $('#mVal').value; if (!n) { toast('이름을 적어 주세요'); return undefined; } if (!pw) { toast('비밀번호를 넣어 주세요'); return undefined; } return { n: n, pw: pw }; }
+  });
+  if (!r) return;
+  store('admName', r.n);
+  ADMIN = r.pw + '\u0001' + r.n;
+  try { await adminHome(); store('adm', ADMIN); } catch (e) { ADMIN = null; }
 }
 async function adminHome() {
   VIEW = 'admin';
   $('#app').innerHTML = '<div class="spin">불러오는 중…</div>';
   try { AD = expandLinks(await call('apiAdmin', ADMIN)); }
   catch (e) { toast(e); ADMIN = null; store('adm', null); loginView(); throw e; }
-  $('#who').textContent = AD.scope.label;
+  $('#who').textContent = AD.scope.who && AD.scope.who !== AD.scope.label ? AD.scope.who + ' · ' + AD.scope.label : AD.scope.label;
   $('#logout').classList.remove('hide');
   if (!['home', 'book', 'den', 'notice', 'pray', 'mem'].includes(TAB)) TAB = 'home';
   renderAdmin(); lockCheck();
@@ -814,7 +885,7 @@ function renderAdmin() {
       '<button class="btn" onclick="adminDen()">넣기</button></div>' +
       (AD.scope.limited ? '' : '<div class="card"><h3>💸 이번 달 십일조</h3><p class="muted">초중고등부 모두의 잔액에서 10%(소수점 버림)를 한 번에 빼요. 한 달에 한 번만 돼요.' + (AD.lastTithe ? ' 마지막 처리: ' + esc(AD.lastTithe) : '') + '</p><button class="btn acc" onclick="tithe()">십일조 처리하기</button></div>') +
       boardCard(AD.board, AD.bands, '') +
-      '<div class="card"><h3>최근 기록</h3>' + (AD.recentDen.length ? '<ul class="list">' + AD.recentDen.map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> ' + esc(r.item) + ' <b>' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + (r.status === '승인' && r.by !== '자동' ? ' <button class="btn sm sub" onclick="decide(\'den\',[\'' + r.id + '\'],\'반려\')">취소</button>' : '') + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
+      '<div class="card"><h3>최근 기록</h3>' + (AD.recentDen.length ? '<ul class="list">' + AD.recentDen.slice(0, 15).map(r => '<li><span class="muted">' + esc(r.date) + '</span> <b>' + esc(r.name) + '</b> ' + esc(r.item) + ' <b>' + (r.pt > 0 ? '+' : '') + r.pt + '</b> ' + stTag(r.status) + (r.memo ? '<div class="note">' + esc(r.memo) + '</div>' : '') + editBtns(r) + '</li>').join('') + '</ul>' : '<p class="muted">기록이 없어요.</p>') + '</div>';
   }
   if (TAB === 'notice') {
     v.innerHTML = '<div class="card"><h3>공지·광고 올리기</h3><label>대상</label><select id="nDept">' + AD.scope.targets.map(d => '<option>' + esc(d) + '</option>').join('') + '</select><p class="muted">신우회와 초중고등부 공지는 서로 안 보여요.</p>' +
@@ -828,7 +899,7 @@ function renderAdmin() {
       '<label>링크</label><input id="kLink" placeholder="https://open.kakao.com/..."><button class="btn" onclick="addKakao()">카톡방 추가</button></div>') +
       '<div class="card"><h3>올린 공지</h3>' + (AD.notices.length ? '<ul class="list">' + AD.notices.map(n => '<li><span class="tag">' + esc(n.dept) + '</span>' + (n.pub ? '<span class="tag acc">첫 화면</span>' : '') + '<b>' + esc(n.title) + '</b> <span class="muted">' + esc(n.date) + '</span>' + (n.show ? '' : ' <span class="tag no">내림</span>') + '<div style="white-space:pre-wrap" class="muted">' + esc(n.body) + '</div>' + (n.link ? '<div class="muted">🔗 ' + esc(n.link) + '</div>' : '') + '<div class="row" style="margin-top:6px"><button class="btn sm sub" onclick="noticeShow(\'' + n.id + '\',' + (n.show ? 'false' : '\'Y\'') + ')">' + (n.show ? '내리기' : '다시 올리기') + '</button><button class="btn sm sub" onclick="shareAd(AD.notices.find(x=>x.id===\'' + n.id + '\'))">카톡용 복사</button></div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
-  if (TAB === 'book') v.innerHTML = bookView();
+  if (TAB === 'book') v.innerHTML = bookView() + logCard();
   if (TAB === 'pray') {
     v.innerHTML = '<div class="card"><h3>기도제목 · 고민</h3><p class="muted">‘선생님만’ 표시는 본인이 비공개로 올린 거예요. 따로 나누지 말아 주세요.</p>' + (AD.prays.length ? '<ul class="list">' + AD.prays.map(p => '<li><span class="tag">' + esc(p.dept) + '</span><b>' + esc(p.name) + '</b> <span class="muted">' + esc(p.date) + '</span> ' + (p.pub ? '' : '<span class="tag wait">선생님만</span>') + '<div style="white-space:pre-wrap">' + esc(p.text) + '</div></li>').join('') + '</ul>' : '<p class="muted">아직 없어요.</p>') + '</div>';
   }
@@ -865,7 +936,7 @@ async function showStats(id) {
   try {
     const r = await call('apiAdminStats', ADMIN, id);
     $('#stuStats').innerHTML = statsCard('📈 ' + esc(r.name) + ' · 잔액 ' + r.balance, r.stats) +
-      '<div class="card"><h3>' + esc(r.name) + ' 최근 기록</h3>' + histList(r.history) + '<button class="btn sub" onclick="$(\'#stuStats\').innerHTML=\'\'">닫기</button></div>';
+      '<div class="card"><h3>' + esc(r.name) + ' 최근 기록</h3>' + histList(r.history, (r.role !== '교사' || AD.scope.super) ? h => editBtns(Object.assign({ name: r.name }, h)) : null) + '<button class="btn sub" onclick="$(\'#stuStats\').innerHTML=\'\'">닫기</button></div>';
     window.scrollTo(0, 0);
   } catch (e) { toast(e); }
 }
